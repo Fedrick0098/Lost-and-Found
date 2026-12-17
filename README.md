@@ -28,6 +28,17 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 
 The initial database schema is a foundation. For an existing database, apply any missing earlier migrations first. Then run `database/migrations/004_consolidate_officer_into_admin.sql` once to move existing Officer accounts into Admin, followed by `database/migrations/005_create_whatsapp_share_logs.sql` for share history and `database/migrations/006_create_whatsapp_groups.sql` for the Admin-managed group directory; do not re-import the full schema. Fresh databases created from the updated `database/schema.sql` already include the WhatsApp group directory and share-history tables and have only Student and Admin roles. The Admin WhatsApp workspace prepares public-safe messages, opens WhatsApp for manual group selection, and records the group name when an Admin confirms sharing. It does not send messages automatically or verify WhatsApp delivery. Admins can register and remove group entries in the system; this does not create or delete the actual WhatsApp groups. Removing an entry leaves historical share records intact.
 
+
+## Centralized in-app groups
+
+- Admins create and remove internal platform groups from the Admin dashboard. A group may target one course or the whole university.
+- Active Students are automatically added to matching groups based on their registered course when they open the Groups area. University-wide groups include all active Students.
+- Every new report is linked to all active internal groups. Creating a group also links it to existing non-archived reports, so its feed is immediately useful.
+- Students can read public-safe report details only in groups where they are members. Private ownership clues and custody details are never included in group feeds.
+- The Matching Intelligence Engine searches the central reports table, not just one group. It can therefore identify a possible match even when the lost and found reports appear in different groups.
+- Deleting an internal group removes its memberships and group-feed links, but does not delete the central reports or matching records.
+- These are in-app groups, not WhatsApp groups. The separate WhatsApp feature remains an optional manual sharing workflow and is not required for reporting or matching.
+
 ## Running the web application locally
 
 The frontend is served from `backend/public`. With XAMPP, configure `backend/public` as the Apache document root, start Apache and MySQL, then open `http://localhost/`. The application uses local Bootstrap 5.0.2 assets under `backend/public/assets/vendor`; it does not load frontend libraries from a CDN.
