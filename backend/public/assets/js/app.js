@@ -679,8 +679,7 @@
         escapeHtml(report.item_name) + '</h3><div class="data-meta">' +
         escapeHtml(report.reference_code) + ' · ' +
         (report.report_type === 'lost' ? 'Kimepotea' : 'Kimepatikana') +
-        '</div></div>' + pill(report.report_type === 'lost' ? 'submitted' : 'possible_match') +
-        '</div><div class="data-meta mb-2">' + escapeHtml(report.location) + ' · ' +
+        '</div></div><div class="data-meta mb-2">' + escapeHtml(report.location) + ' · ' +
         escapeHtml(report.incident_date) + '</div><div class="d-flex flex-wrap gap-2">' +
         '<button type="button" class="btn btn-sm btn-outline-success" data-action="copy-whatsapp" data-message="' +
         escapeHtml(encodedMessage) + '">Nakili ujumbe</button>' +
