@@ -193,6 +193,15 @@ try {
 }
 expect($invalidRejected, 'Scoring weights that do not total 100 must be rejected.');
 
+// HTTP JSON decoding leaves nested objects as stdClass; the validator must accept that shape.
+$jsonSettings = MatchingSettings::defaults();
+$jsonSettings['weights'] = (object) $jsonSettings['weights'];
+$jsonSettingsAccepted = MatchingSettings::validate($jsonSettings);
+expect(
+    $jsonSettingsAccepted['weights']['item_name'] === 20.0,
+    'Matching settings must validate nested weights decoded from a JSON object.'
+);
+
 $invalidWindow = MatchingSettings::defaults();
 $invalidWindow['candidate_window_days'] = 500;
 $windowRejected = false;
