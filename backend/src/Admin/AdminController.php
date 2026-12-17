@@ -9,10 +9,52 @@ use Throwable;
 
 final class AdminController
 {
+    public static function activity(PDO $pdo): void
+    {
+        $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
+        if ($page === false || $page < 1 || $page > 10000) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Namba ya ukurasa si sahihi.',
+            ], 422);
+        }
+
+        $pageSize = 50;
+        $offset = ($page - 1) * $pageSize;
+        $statement = $pdo->prepare(
+            'SELECT l.id, l.action, l.details, l.created_at,
+                    actor.full_name AS actor_name,
+                    target.full_name AS target_name
+             FROM admin_activity_logs l
+             INNER JOIN users actor ON actor.id = l.actor_user_id
+             INNER JOIN users target ON target.id = l.target_user_id
+             ORDER BY l.created_at DESC, l.id DESC
+             LIMIT :limit OFFSET :offset'
+        );
+        $statement->bindValue(':limit', $pageSize, PDO::PARAM_INT);
+        $statement->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $statement->execute();
+
+        $count = (int) $pdo->query('SELECT COUNT(*) FROM admin_activity_logs')->fetchColumn();
+
+        JsonResponse::send([
+            'success' => true,
+            'data' => [
+                'activities' => $statement->fetchAll(),
+                'pagination' => [
+                    'page' => $page,
+                    'page_size' => $pageSize,
+                    'total' => $count,
+                    'total_pages' => (int) ceil($count / $pageSize),
+                ],
+            ],
+        ]);
+    }
+
     public static function pendingUsers(PDO $pdo): void
     {
         $statement = $pdo->query(
-            "SELECT u.id, u.full_name, u.email, u.phone, u.created_at, r.name AS role
+            "SELECT u.id, u.full_name, u.email, u.phone, u.account_status, u.created_at, r.name AS role
              FROM users u
              INNER JOIN roles r ON r.id = u.role_id
              WHERE u.account_status = 'pending'
