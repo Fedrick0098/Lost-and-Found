@@ -132,6 +132,14 @@ try {
   }
   check('Student can submit a lost report and see it in their mobile report list',
     await mobile.locator('#main-content').innerText().then((value) => value.includes(browserReportName)));
+  await mobile.locator('[data-language-choice="en"]').click();
+  await mobile.waitForFunction(() => document.documentElement.lang === 'en');
+  check('Switching to English preserves the exact user-submitted item name',
+    (await mobile.locator('#main-content').innerText()).includes(browserReportName));
+  await mobile.locator('[data-language-choice="sw"]').click();
+  await mobile.waitForFunction(() => document.documentElement.lang === 'sw');
+  check('Switching back to Kiswahili preserves the exact user-submitted item name',
+    (await mobile.locator('#main-content').innerText()).includes(browserReportName));
 
   const studentScreens = [
     ['matches', 'Vitu vinavyoweza kufanana'],
