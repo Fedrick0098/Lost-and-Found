@@ -31,16 +31,29 @@ $adminClaims = $read('src/Officer/OfficerClaimController.php');
 $memberMatches = $read('src/Matching/MemberMatchController.php');
 $notifications = $read('src/Notifications/NotificationController.php');
 
+$adminRouteGuard = <<<'SOURCE'
+$officer = AuthGuard::requireRole($pdo, ['admin']);
+SOURCE;
+$lostOwnerGuard = <<<'SOURCE'
+if ((int) $match['lost_owner_id'] !== $userId)
+SOURCE;
+$claimantGuard = <<<'SOURCE'
+if ((int) $claim['claimant_user_id'] !== $userId)
+SOURCE;
+$approvedHandoverGuard = <<<'SOURCE'
+if ($claim['status'] !== 'approved')
+SOURCE;
+
 expectContract(
-    str_contains($routes, "$officer = AuthGuard::requireRole($pdo, ['admin']);"),
+    str_contains($routes, $adminRouteGuard),
     'Admin claim review routes must require the Admin role.'
 );
 expectContract(
-    str_contains($studentClaims, "if ((int) $match['lost_owner_id'] !== $userId)"),
+    str_contains($studentClaims, $lostOwnerGuard),
     'Only the owner of the lost-item report may open a claim.'
 );
 expectContract(
-    str_contains($studentClaims, "if ((int) $claim['claimant_user_id'] !== $userId)"),
+    str_contains($studentClaims, $claimantGuard),
     'Only the claimant may respond to a request for more information.'
 );
 expectContract(
@@ -48,7 +61,7 @@ expectContract(
     'Students must only retrieve claims they submitted.'
 );
 expectContract(
-    str_contains($adminClaims, "if ($claim['status'] !== 'approved')"),
+    str_contains($adminClaims, $approvedHandoverGuard),
     'Handover must not proceed before a claim is approved.'
 );
 expectContract(
