@@ -39,6 +39,7 @@ final class MatchingService
         $dateFrom = $date->modify('-' . self::CANDIDATE_WINDOW_DAYS . ' days')->format('Y-m-d');
         $dateTo = $date->modify('+' . self::CANDIDATE_WINDOW_DAYS . ' days')->format('Y-m-d');
 
+        // Cross-group matching is intentional: search the central reports table without group/course filters.
         $candidateStatement = $pdo->prepare(
             "SELECT id, user_id, reference_code, category_id, report_type, item_name, description,
                     colour, brand_model, distinctive_features, incident_date,
