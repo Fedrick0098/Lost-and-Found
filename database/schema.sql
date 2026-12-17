@@ -296,3 +296,14 @@ CREATE TABLE whatsapp_share_logs (
     INDEX idx_whatsapp_share_report_date (report_id, shared_at),
     INDEX idx_whatsapp_share_admin_date (admin_user_id, shared_at)
 ) ENGINE=InnoDB;
+
+
+-- Admin-managed application settings; setting_value stores validated JSON by domain.
+CREATE TABLE system_settings (
+    setting_key VARCHAR(80) NOT NULL PRIMARY KEY,
+    setting_value JSON NOT NULL,
+    updated_by BIGINT UNSIGNED NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_system_settings_updated_by FOREIGN KEY (updated_by) REFERENCES users(id),
+    INDEX idx_system_settings_updated_at (updated_at)
+) ENGINE=InnoDB;
