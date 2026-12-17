@@ -71,4 +71,46 @@ expect(
     'Ownership clues must not affect matching scores.'
 );
 
+
+// RUCU scenario: Juma reports a black calculator lost at Hall E; Roju reports
+// finding a similar calculator. The hidden X mark remains an Officer-only clue.
+$jumaLost = [
+    'category_id' => 2,
+    'item_name' => 'Scientific calculator',
+    'description' => 'Black calculator lost after a test at Hall E.',
+    'colour' => 'Black',
+    'location' => 'Hall E',
+    'incident_date' => '2026-12-10',
+    'approximate_time' => '11:00:00',
+    'ownership_clue' => 'Alama ya X upande wa nyuma wa calculator.',
+];
+
+$rojuFound = [
+    'category_id' => 2,
+    'item_name' => 'Calculator',
+    'description' => 'Black calculator found at Hall E after a test.',
+    'colour' => 'Black',
+    'location' => 'Hall E',
+    'incident_date' => '2026-12-10',
+    'approximate_time' => '11:10:00',
+];
+
+$calculatorMatch = MatchingService::score($jumaLost, $rojuFound);
+expect(
+    $calculatorMatch['score'] >= 30.0,
+    'Juma and Roju calculator reports should produce a possible match.'
+);
+expect(
+    !str_contains(implode(' ', $calculatorMatch['reasons']), 'X'),
+    'The private X mark must never appear in matching explanations.'
+);
+
+$jumaWithDifferentSecret = $jumaLost;
+$jumaWithDifferentSecret['ownership_clue'] = 'Alama nyingine ya siri.';
+$differentSecretMatch = MatchingService::score($jumaWithDifferentSecret, $rojuFound);
+expect(
+    $differentSecretMatch['score'] === $calculatorMatch['score'],
+    'Changing the secret X mark must not change the matching score.'
+);
+
 echo "MatchingService tests passed.\n";
