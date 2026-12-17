@@ -51,6 +51,21 @@ final class AdminController
         ]);
     }
 
+    public static function officers(PDO $pdo): void
+    {
+        $statement = $pdo->query(
+            "SELECT u.id, u.full_name, u.email, u.phone, u.account_status, u.created_at
+             FROM users u
+             INNER JOIN roles r ON r.id = u.role_id
+             WHERE r.name = 'officer'
+             ORDER BY u.account_status ASC, u.full_name ASC"
+        );
+
+        JsonResponse::send([
+            'success' => true,
+            'data' => ['officers' => $statement->fetchAll()],
+        ]);
+    }
     public static function pendingUsers(PDO $pdo): void
     {
         $statement = $pdo->query(
