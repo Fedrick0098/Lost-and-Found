@@ -56,6 +56,11 @@ jobs:
       - name: Seed disposable HTTP workflow accounts
         run: php backend/tests/HttpWorkflowFixture.php > /tmp/lost-found-http-fixture.json
 
+      - name: Install Playwright Chromium for browser E2E
+        run: |
+          npm install --no-save --no-package-lock playwright@1.55.0
+          npx playwright install --with-deps chromium
+
       - name: Run authenticated HTTP workflow end-to-end tests
         run: |
           php -S 127.0.0.1:8080 -t backend/public backend/public/index.php > /tmp/lost-found-http-server.log 2>&1 &
@@ -68,6 +73,7 @@ jobs:
             sleep 1
           done
           curl --silent --show-error --fail http://127.0.0.1:8080/api/health
+          node backend/tests/BrowserSmokeE2E.mjs /tmp/lost-found-http-fixture.json
           node backend/tests/HttpWorkflowE2E.mjs /tmp/lost-found-http-fixture.json
 
       - name: Validate frontend JavaScript syntax
