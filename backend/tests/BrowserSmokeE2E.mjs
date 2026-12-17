@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
+
+const baseUrl = process.env.E2E_BASE_URL || 'http://127.0.0.1:8080';
+const fixturePath = process.argv[2];
+assert.ok(fixturePath, 'Fixture JSON path is required.');
+const fixture = JSON.parse(await readFile(fixturePath, 'utf8'));
+const browser = await chromium.launch({ headless: true });
+const checks = [];
+
+function check(name, condition) {
+  assert.ok(condition, name);
+  checks.push(name);
+  process.stdout.write(`PASS ${name}\n`);
+}
+
+async function signIn(page, credentials, role) {
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Ingia', exact: true }).first().click();
+  await page.locator('#email').fill(credentials.email);
+  await page.locator('#password').fill(credentials.password);
+  await page.locator('#auth-form button[type="submit"]').click();
+  await page.locator('#main-content').waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByRole('button', { name: 'Muhtasari' }).waitFor({ state: 'visible' });
+  check(`${role} can sign in and reach the dashboard`, true);
+}
+
+try {
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  await mobile.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+  await mobile.locator('.landing-hero h1').waitFor();
+  const landingOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  check('landing page renders on a 390px mobile viewport without horizontal overflow', !landingOverflow);
+
+  await mobile.getByRole('button', { name: 'Dark', exact: true }).click();
+  check('landing theme switch changes the document theme', await mobile.locator('body').getAttribute('data-theme') === 'dark');
+  await mobile.reload({ waitUntil: 'domcontentloaded' });
+  check('selected theme persists after page reload', await mobile.locator('body').getAttribute('data-theme') === 'dark');
+  await mobile.getByRole('button', { name: 'Campus', exact: true }).click();
+  check('Campus theme can be selected', await mobile.locator('body').getAttribute('data-theme') === 'campus');
+
+  await signIn(mobile, fixture.lost, 'Student');
+  check('Student navigation does not expose Admin-only menus',
+    await mobile.getByRole('button', { name: 'Groups za mfumo' }).count() === 0 &&
+    await mobile.getByRole('button', { name: 'Usambazaji WhatsApp' }).count() === 0);
+  await mobile.getByRole('button', { name: 'Ripoti zangu' }).click();
+  await mobile.getByRole('heading', { name: 'Ripoti zangu' }).waitFor();
+  check('Student navigation opens the reports screen', true);
+  await mobile.getByRole('button', { name: 'Ripoti kitu' }).click();
+  await mobile.getByRole('heading', { name: 'Toa taarifa ya kitu' }).waitFor();
+  check('Student navigation opens the report form', true);
+  const dashboardOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  check('Student dashboard fits a 390px mobile viewport without horizontal overflow', !dashboardOverflow);
+
+  const adminPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await signIn(adminPage, fixture.admin, 'Admin');
+  check('Admin navigation exposes centralized group management',
+    await adminPage.getByRole('button', { name: 'Groups za mfumo' }).count() === 1);
+  check('Admin navigation exposes WhatsApp sharing workspace',
+    await adminPage.getByRole('button', { name: 'Usambazaji WhatsApp' }).count() === 1);
+  await adminPage.getByRole('button', { name: 'Groups za mfumo' }).click();
+  await adminPage.getByRole('heading', { name: 'Groups za mfumo' }).waitFor();
+  check('Admin can navigate to centralized groups screen', true);
+  await adminPage.getByRole('button', { name: 'Dark', exact: true }).click();
+  check('signed-in Admin can switch theme', await adminPage.locator('body').getAttribute('data-theme') === 'dark');
+
+  process.stdout.write(`Browser smoke E2E passed: ${checks.length} checks.\n`);
+} finally {
+  await browser.close();
+}
