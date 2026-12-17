@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-namespace App\\Communications;
+namespace App\Communications;
 
-use App\\Http\\JsonResponse;
+use App\Http\JsonResponse;
 use PDO;
 use Throwable;
 
