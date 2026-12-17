@@ -47,7 +47,7 @@ try {
   await mobile.getByRole('button', { name: 'Ripoti zangu' }).click();
   await mobile.getByRole('heading', { name: 'Ripoti zangu' }).waitFor();
   check('Student navigation opens the reports screen', true);
-  await mobile.getByRole('button', { name: 'Ripoti kitu' }).click();
+  await mobile.locator('#side-nav').getByRole('button', { name: 'Ripoti kitu' }).click();
   await mobile.getByRole('heading', { name: 'Ripoti kitu' }).waitFor();
   check('Student navigation opens the report form', true);
   const dashboardOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
