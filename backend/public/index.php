@@ -16,7 +16,7 @@ require_once __DIR__ . '/../src/Auth/AuthController.php';
 require_once __DIR__ . '/../src/Security/AuthGuard.php';
 require_once __DIR__ . '/../src/Admin/AdminController.php';
 require_once __DIR__ . '/../src/Security/SecretEncryption.php';
-require_once __DIR__ . '/../src/Reports/ReportController.php';
+require_once __DIR__ . '/../src/Reports/ReportController.php';\nrequire_once __DIR__ . '/../src/Officer/OfficerController.php';
 
 header('X-Content-Type-Options: nosniff');
 
@@ -28,7 +28,7 @@ if ($path === '') {
     $path = '/';
 }
 
-if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || $path === '/api/reports') {
+if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || $path === '/api/reports') {
     SessionManager::start();
 }
 
@@ -216,6 +216,57 @@ if ($reportCategoriesRoute || $myReportsRoute || $createReportRoute) {
         ReportController::create($pdo, Request::json(), $user);
     } catch (Throwable $exception) {
         error_log('Report request failed: ' . $exception->getMessage());
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Huduma haipatikani kwa sasa. Tafadhali jaribu tena.',
+        ], 503);
+    }
+}
+
+
+$officerReportsRoute = $path === '/api/officer/reports';
+$officerReportMatch = preg_match('#^/api/officer/reports/([1-9][0-9]*)$#', $path, $officerMatches) === 1;
+$officerStatusMatch = preg_match('#^/api/officer/reports/([1-9][0-9]*)/status$#', $path, $officerStatusMatches) === 1;
+
+if ($officerReportsRoute || $officerReportMatch || $officerStatusMatch) {
+    $requiredMethod = $officerReportsRoute || $officerReportMatch ? 'GET' : 'PATCH';
+
+    if ($method !== $requiredMethod) {
+        header('Allow: ' . $requiredMethod);
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Method not allowed.',
+        ], 405);
+    }
+
+    if ($method !== 'GET' && !SessionManager::verifyCsrf()) {
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'CSRF token haipo au si sahihi.',
+        ], 419);
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $officer = AuthGuard::requireRole($pdo, ['officer']);
+
+        if ($officerReportsRoute) {
+            OfficerController::reports($pdo);
+        }
+
+        if ($officerReportMatch) {
+            OfficerController::show($pdo, (int) $officerMatches[1]);
+        }
+
+        OfficerController::updateStatus(
+            $pdo,
+            (int) $officerStatusMatches[1],
+            (int) $officer['id'],
+            Request::json()
+        );
+    } catch (Throwable $exception) {
+        error_log('Officer request failed: ' . $exception->getMessage());
         JsonResponse::send([
             'success' => false,
             'message' => 'Huduma haipatikani kwa sasa. Tafadhali jaribu tena.',
