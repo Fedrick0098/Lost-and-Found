@@ -897,7 +897,10 @@
         escapeHtml(item.title) + '</div><div class="notification-message">' + escapeHtml(item.message) +
         '</div><div class="notification-time">' + dateLabel(item.created_at) + '</div>' +
         (['possible_match', 'possible_match_admin', 'match_under_review', 'match_confirmed'].includes(item.event_type) ? '<button class="btn btn-sm btn-success mt-2" data-action="open-match-notification" data-notification="' +
-          escapeHtml(item.id) + '">Angalia ulinganifu</button>' : '') + '</div>' +
+          escapeHtml(item.id) + '">Angalia ulinganifu</button>' : '') +
+         (state.user.role === 'admin' && ['claim_submitted', 'claimant_response'].includes(item.event_type) && item.related_claim_id
+           ? '<button class="btn btn-sm btn-success mt-2 ms-2" data-action="open-claim-notification" data-notification="' + escapeHtml(item.id) + '" data-claim="' + escapeHtml(item.related_claim_id) + '">Kagua claim</button>'
+           : '') + '</div>' +
         (!item.read_at ? '<button class="btn btn-sm btn-outline-secondary align-self-center" data-action="read-notification" data-notification="' +
           escapeHtml(item.id) + '">Soma</button>' : '') + '</div>'
       ).join('') + '</div>' : emptyState('♧', 'Hakuna taarifa bado', 'Ukipata taarifa mpya zitaonekana hapa.'));
@@ -1215,6 +1218,13 @@
         });
         toast(decision === 'confirmed' ? 'Match imethibitishwa; mwanafunzi amearifiwa.' : 'Match imekataliwa; mwanafunzi amearifiwa.');
         await loadTab('matches');
+        return;
+      }
+      if (action === 'open-claim-notification') {
+        if (control.dataset.notification) {
+          await api('/api/notifications/' + encodeURIComponent(control.dataset.notification) + '/read', { method: 'PATCH', body: {} });
+        }
+        await showClaimDetail(control.dataset.claim);
         return;
       }
       if (action === 'open-match-notification') {
