@@ -155,6 +155,17 @@ All state-changing claim and handover requests require `X-CSRF-Token`. Decisions
 Approving a claim does not close the case. The Officer must record the actual handover. Only then does the system create a unique handover record, mark both reports as `returned`, confirm the match, and notify the claimant. A rejected claim dismisses that match and returns both reports from `claim_pending` to `under_review`. A match score or claim message alone is never treated as proof of ownership.
 
 
+## In-app Notifications API
+
+Notifications are private to the signed-in account. The API never returns notifications belonging to another user.
+
+- `GET /api/notifications` — lists the current user's notifications, newest first, with pagination and an `unread_count`.
+- `PATCH /api/notifications/{id}/read` — marks one of the current user's notifications as read.
+- `PATCH /api/notifications/read-all` — marks all of the current user's unread notifications as read.
+
+Both PATCH endpoints require the session CSRF token in `X-CSRF-Token`. Notification listing supports `page=1` and returns 20 records per page.
+
+
 ## Officer Review API
 
 An administrator first approves a user account, then assigns the `officer` role through the administrator-only role endpoint. Role changes are recorded in the administrator audit log. The public registration endpoint cannot create Officer or Administrator accounts.
