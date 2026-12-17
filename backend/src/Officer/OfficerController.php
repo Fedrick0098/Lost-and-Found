@@ -105,7 +105,7 @@ final class OfficerController
     public static function show(PDO $pdo, int $reportId): void
     {
         $statement = $pdo->prepare(
-            'SELECT r.id, r.reference_code, r.report_type, r.item_name,
+            "SELECT r.id, r.reference_code, r.report_type, r.item_name,
                     r.description, r.colour, r.brand_model, r.distinctive_features,
                     r.incident_date, r.approximate_time, r.location,
                     r.custody_location, r.status, r.created_at, r.updated_at,
@@ -116,7 +116,7 @@ final class OfficerController
              INNER JOIN item_categories c ON c.id = r.category_id
              INNER JOIN users u ON u.id = r.user_id
              WHERE r.id = :report_id
-             LIMIT 1'
+             LIMIT 1"
         );
         $statement->execute(['report_id' => $reportId]);
         $report = $statement->fetch();
