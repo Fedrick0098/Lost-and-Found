@@ -11,8 +11,10 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/../src/Matching/MatchingService.php';
+require_once __DIR__ . '/../src/Security/RateLimiter.php';
 
 use App\Matching\MatchingService;
+use App\Security\RateLimiter;
 
 function integrationExpect(bool $condition, string $message): void
 {
@@ -56,6 +58,29 @@ $pdo = new PDO(
     $user,
     $pass,
     $pdoOptions
+);
+
+$rateLimitIdentity = 'mysql-integration-' . bin2hex(random_bytes(8));
+$rateLimitFirst = RateLimiter::consume($pdo, 'integration-test', $rateLimitIdentity, 2, 60);
+$rateLimitSecond = RateLimiter::consume($pdo, 'integration-test', $rateLimitIdentity, 2, 60);
+$rateLimitThird = RateLimiter::consume($pdo, 'integration-test', $rateLimitIdentity, 2, 60);
+integrationExpect(
+    $rateLimitFirst['allowed'] && $rateLimitSecond['allowed']
+        && !$rateLimitThird['allowed'] && $rateLimitThird['attempts'] === 3,
+    'RateLimiter must atomically allow the configured attempts and reject the next one.'
+);
+
+$pdo->prepare(
+    'UPDATE rate_limit_buckets
+     SET window_started_at = UTC_TIMESTAMP() - INTERVAL 61 SECOND
+     WHERE bucket_key = :bucket_key'
+)->execute([
+    'bucket_key' => hash('sha256', 'integration-test' . "\0" . $rateLimitIdentity),
+]);
+$rateLimitReset = RateLimiter::consume($pdo, 'integration-test', $rateLimitIdentity, 2, 60);
+integrationExpect(
+    $rateLimitReset['allowed'] && $rateLimitReset['attempts'] === 1,
+    'RateLimiter must reset the attempt count after the fixed window expires.'
 );
 
 $studentRoleId = (int) $pdo->query("SELECT id FROM roles WHERE name = 'student'")->fetchColumn();
