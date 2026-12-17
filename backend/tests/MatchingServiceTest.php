@@ -43,6 +43,12 @@ expect($result['score'] > 70.0, 'Similar reports should receive a strong score.'
 expect($result['score'] <= 100.0, 'Score must not exceed 100.');
 expect($result['reasons'] !== [], 'A possible match should include explanations.');
 
+$reverseResult = MatchingService::score($found, $lost);
+expect(
+    $reverseResult['score'] === $result['score'],
+    'Matching scores should be symmetric regardless of report order.'
+);
+
 $otherCategory = $found;
 $otherCategory['category_id'] = 2;
 $rejected = MatchingService::score($lost, $otherCategory);
