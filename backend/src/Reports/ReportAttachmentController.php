@@ -80,13 +80,24 @@ final class ReportAttachmentController
     public static function show(PDO $pdo, int $reportId, int $attachmentId, array $user): void
     {
         $query = $pdo->prepare(
-            'SELECT a.storage_path, a.mime_type, r.user_id
+            'SELECT a.storage_path, a.mime_type, r.user_id,
+                    EXISTS (
+                        SELECT 1 FROM matches m
+                        INNER JOIN reports lost ON lost.id = m.lost_report_id
+                        WHERE m.found_report_id = r.id
+                          AND lost.user_id = :viewer_id
+                          AND m.review_status IN ("suggested", "officer_review", "claim_opened", "confirmed")
+                    ) AS matched_member_access
              FROM report_attachments a INNER JOIN reports r ON r.id = a.report_id
              WHERE a.id = :attachment_id AND a.report_id = :report_id LIMIT 1'
         );
-        $query->execute(['attachment_id' => $attachmentId, 'report_id' => $reportId]);
+        $query->execute([
+            'attachment_id' => $attachmentId,
+            'report_id' => $reportId,
+            'viewer_id' => (int) $user['id'],
+        ]);
         $row = $query->fetch();
-        if (!$row || ((int) $row['user_id'] !== (int) $user['id'] && $user['role'] !== 'officer')) {
+        if (!$row || ((int) $row['user_id'] !== (int) $user['id']\n            && $user['role'] !== 'officer' && !(bool) $row['matched_member_access'])) {
             JsonResponse::send(['success' => false, 'message' => 'Picha haipo au huna ruhusa ya kuiona.'], 404);
         }
 
