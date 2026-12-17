@@ -182,7 +182,7 @@ final class OfficerController
             $pdo->beginTransaction();
 
             $reportStatement = $pdo->prepare(
-                'SELECT id, status
+                'SELECT id, status, user_id, item_name
                  FROM reports
                  WHERE id = :report_id
                  FOR UPDATE'
@@ -246,6 +246,27 @@ final class OfficerController
                     'new_status' => $newStatus,
                     'note' => $note,
                 ], JSON_THROW_ON_ERROR),
+            ]);
+
+            $statusLabels = [
+                'under_review' => 'Inakaguliwa',
+                'possible_match' => 'Possible match imepatikana',
+                'verification_required' => 'Uhakiki unahitajika',
+                'rejected' => 'Imekataliwa',
+                'archived' => 'Imehifadhiwa kwenye kumbukumbu',
+            ];
+            $notification = $pdo->prepare(
+                "INSERT INTO notifications
+                    (user_id, event_type, title, message, related_report_id)
+                 VALUES (:user_id, 'report_status_updated', :title, :message, :report_id)"
+            );
+            $notification->execute([
+                'user_id' => $report['user_id'],
+                'title' => 'Taarifa ya kesi yako imesasishwa',
+                'message' => 'Hali ya report yako (' . $report['item_name'] . ') sasa ni: '
+                    . ($statusLabels[$newStatus] ?? $newStatus)
+                    . ($note !== null && trim($note) !== '' ? ' Maelezo ya Officer: ' . trim($note) : ''),
+                'report_id' => $reportId,
             ]);
 
             $pdo->commit();
