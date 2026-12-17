@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../src/Matching/MatchingSettings.php';
 require_once __DIR__ . '/../src/Matching/MatchingService.php';
 
+use App\Matching\MatchingSettings;
 use App\Matching\MatchingService;
 
 function expect(bool $condition, string $message): void
