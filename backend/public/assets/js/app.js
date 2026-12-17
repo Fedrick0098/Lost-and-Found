@@ -658,7 +658,8 @@
       const actionNames = {
         account_activated: 'Akaunti imeidhinishwa',
         account_suspended: 'Akaunti imesimamishwa',
-        user_role_changed: 'Role imebadilishwa'
+        user_role_changed: 'Role imebadilishwa',
+        matching_settings_updated: 'Mipangilio ya Matching Engine imebadilishwa'
       };
       main.innerHTML = heading('Historia ya usimamizi', 'Rekodi za maamuzi na mabadiliko yaliyofanywa na Admin.') +
         (data.activities.length ? data.activities.map((item) => {
@@ -667,7 +668,10 @@
           const summary = [
             details.previous_status && details.new_status ? details.previous_status + ' → ' + details.new_status : '',
             details.previous_role && details.new_role ? details.previous_role + ' → ' + details.new_role : '',
-            details.assigned_role ? 'Role iliyotolewa: ' + details.assigned_role : ''
+            details.assigned_role ? 'Role iliyotolewa: ' + details.assigned_role : '',
+            details.minimum_score !== undefined ? 'Alama ya chini: ' + details.minimum_score + '%' : '',
+            details.candidate_window_days !== undefined ? 'Dirisha: siku ' + details.candidate_window_days : '',
+            details.candidate_limit !== undefined ? 'Candidates: ' + details.candidate_limit : ''
           ].filter(Boolean).join(' · ');
           return '<article class="data-card"><div class="data-card-head"><div><h3>' +
             escapeHtml(actionNames[item.action] || item.action) + '</h3><div class="data-meta">' +
