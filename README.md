@@ -141,6 +141,7 @@ Student/member endpoints:
 
 - `POST /api/claims` — accepts `match_id` and an optional `message`. Requires an active account and CSRF token.
 - `GET /api/claims/mine` — lists claims submitted by the signed-in member, including their current decision and match references.
+- `PATCH /api/claims/{id}/response` — accepts a new `message` after an Officer requests more information; only the original claimant may respond.
 
 Officer endpoints (active Officer role required):
 
