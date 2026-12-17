@@ -291,7 +291,7 @@
       ['claims', '✓', 'Claims'], ['announcements', '▣', 'Matangazo'], ['notifications', '♧', 'Taarifa']
     ];
     if (state.user.role === 'admin') return [
-      ['overview', '⌂', 'Muhtasari'], ['pending', '♙', 'Akaunti zinazosubiri'], ['officers', '◉', 'Officers'], ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya Admin'], ['notifications', '♧', 'Taarifa']
+      ['overview', '⌂', 'Muhtasari'], ['pending', '♙', 'Akaunti zinazosubiri'], ['officers', '◉', 'Maafisa'], ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya Admin'], ['notifications', '♧', 'Taarifa']
     ];
     return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zangu'], ['create', '+', 'Ripoti kitu'],
@@ -304,7 +304,7 @@
     app.innerHTML = `
       <header class="app-topbar"><div class="topbar-inner">
         <div class="brand-lockup"><div class="brand-symbol">LF</div><div><div class="brand-name">RUCU Lost & Found</div><div class="brand-subtitle">Mfumo wa vitu vilivyopotea na kupatikana</div></div></div>
-        <div class="topbar-actions">${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div><div class="text-secondary" style="font-size:.7rem">${state.user.role !== 'student' ? '<div class="text-secondary" style="font-size:.7rem">' + escapeHtml(roleNames[state.user.role] || state.user.role) + '</div>' : ''}</div></div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
+        <div class="topbar-actions">${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div>${state.user.role !== 'student' ? '<div class="text-secondary" style="font-size:.7rem">' + escapeHtml(roleNames[state.user.role] || state.user.role) + '</div>' : ''}</div></div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
       </div></header>
       <div class="app-layout">
         <aside class="sidebar"><div class="sidebar-label">Menyu kuu</div><nav class="side-nav" id="side-nav"></nav>
