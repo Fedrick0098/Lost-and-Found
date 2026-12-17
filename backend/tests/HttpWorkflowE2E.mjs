@@ -139,6 +139,14 @@ check('Matching Engine creates a cross-report suggestion visible to the owner', 
   assert.equal(JSON.stringify(match).includes('Lost-and-Found Office'), false);
 });
 
+const finderCannotClaimAnotherStudentsLostReport = await finder.request('POST', '/api/claims', {
+  match_id: match.id,
+  message: 'I am not the owner of this lost-item report.',
+});
+check('A Student who did not submit the lost report cannot open its claim', () => {
+  assert.equal(finderCannotClaimAnotherStudentsLostReport.status, 403);
+});
+
 const prematureClaim = await lostStudent.request('POST', '/api/claims', { match_id: match.id, message: 'This is my calculator.' });
 check('Student cannot claim an unconfirmed match', () => assert.equal(prematureClaim.status, 409));
 
@@ -223,6 +231,9 @@ const claimId = claim.payload.data.claim_id;
 check('Student can submit a claim after Admin confirmation', () => assert.equal(claim.payload.data.status, 'pending'));
 
 const adminClaimList = await admin.request('GET', '/api/officer/claims');
+const studentAdminClaims = await lostStudent.request('GET', '/api/officer/claims');
+check('Student cannot access the Admin claims queue', () => assert.equal(studentAdminClaims.status, 403));
+
 check('Admin can view submitted claims', () => {
   assert.equal(adminClaimList.status, 200);
   assert.ok(adminClaimList.payload?.data?.claims?.some(item => item.id === claimId));
@@ -238,6 +249,13 @@ const studentClaims = await lostStudent.request('GET', '/api/claims/mine');
 check('Student can view only their own claim records', () => {
   assert.equal(studentClaims.status, 200);
   assert.ok(studentClaims.payload?.data?.claims?.some(item => item.id === claimId));
+});
+
+const finderCannotRespondToAnotherStudentsClaim = await finder.request('PATCH', `/api/claims/${claimId}/response`, {
+  message: 'Attempt to access another Student claim.',
+});
+check('A different Student cannot respond to another Student claim', () => {
+  assert.equal(finderCannotRespondToAnotherStudentsClaim.status, 403);
 });
 
 const response = await lostStudent.request('PATCH', `/api/claims/${claimId}/response`, {
