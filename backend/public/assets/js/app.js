@@ -306,7 +306,9 @@
       '<div class="col-12" id="ownership-field"><div class="secret-panel"><label class="form-label" for="ownership-clue">Siri ya kuthibitisha umiliki</label><textarea class="form-control" id="ownership-clue" name="ownership_clue" rows="2" maxlength="2000" placeholder="Mfano: alama ya ndani, sticker iliyofichika au kitu kilichomo ndani."></textarea><div class="small mt-2">Hii haitatangazwa kwenye ripoti. Officer pekee ndiye atakayeiona wakati wa uhakiki.</div></div></div>' +
       '<div class="col-12 d-none" id="custody-field"><label class="form-label" for="custody-location">Kitu kimehifadhiwa wapi?</label><input class="form-control" id="custody-location" name="custody_location" maxlength="180" placeholder="Mfano: Ofisi ya Lost & Found"></div>' +
       '<div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" data-action="navigate" data-tab="reports">Ghairi</button><button type="submit" class="btn btn-success">Tuma ripoti</button></div></div></form>';
-    document.getElementById('incident-date').value = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    document.getElementById('incident-date').value = localDate.toISOString().slice(0, 10);
     updateReportTypeFields();
   }
 
