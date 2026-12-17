@@ -172,8 +172,17 @@ final class OfficerClaimController
                 )->execute(['match_id' => $claim['match_id']]);
                 $pdo->prepare(
                     "UPDATE reports SET status = 'under_review'
-                     WHERE id = :report_id AND status = 'claim_pending'"
-                )->execute(['report_id' => $claim['lost_report_id']]);
+                     WHERE id IN (
+                         SELECT report_id FROM (
+                             SELECT lost_report_id AS report_id FROM matches WHERE id = :lost_match_id
+                             UNION
+                             SELECT found_report_id AS report_id FROM matches WHERE id = :found_match_id
+                         ) AS matched_reports
+                     ) AND status = 'claim_pending'"
+                )->execute([
+                    'lost_match_id' => $claim['match_id'],
+                    'found_match_id' => $claim['match_id'],
+                ]);
             }
 
             $title = $status === 'approved'
