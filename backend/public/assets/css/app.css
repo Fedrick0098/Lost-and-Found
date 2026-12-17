@@ -520,3 +520,29 @@ body[data-theme="campus"] .auth-aside { background: radial-gradient(circle at 85
   .topbar-actions .language-control { display: inline-flex; }
   .auth-theme { flex-wrap: wrap; }
 }
+
+
+/* Keep the language and theme controls balanced on narrow screens */
+@media (max-width: 600px) {
+  .landing-nav-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    gap: .5rem;
+  }
+  .landing-nav-actions .language-control { justify-self: start; }
+  .landing-nav-actions .theme-control { justify-self: end; }
+  .landing-nav-actions > [data-action="landing-auth"] {
+    width: 100%;
+    min-width: 0;
+    padding-inline: .55rem !important;
+  }
+  .topbar-inner { flex-wrap: wrap; }
+  .topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: .3rem;
+  }
+  .topbar-actions .user-chip { margin-left: auto; }
+}
