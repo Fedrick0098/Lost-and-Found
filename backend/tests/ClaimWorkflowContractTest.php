@@ -31,6 +31,17 @@ $adminClaims = $read('src/Officer/OfficerClaimController.php');
 $memberMatches = $read('src/Matching/MemberMatchController.php');
 $notifications = $read('src/Notifications/NotificationController.php');
 $attachments = $read('src/Reports/ReportAttachmentController.php');
+$authGuard = $read('src/Security/AuthGuard.php');
+
+$legacyRoleAllowlist = <<<'SOURCE'
+['student', 'officer', 'admin']
+SOURCE;
+expectContract(
+    !str_contains($routes, $legacyRoleAllowlist)
+        && str_contains($authGuard, "if ($user['role'] === 'officer')")
+        && str_contains($authGuard, "$user['role'] = 'admin'"),
+    'Routes must use only Student/Admin role allowlists while AuthGuard normalizes legacy Officer accounts.'
+);
 
 $adminRouteGuard = <<<'SOURCE'
 $officer = AuthGuard::requireRole($pdo, ['admin']);
