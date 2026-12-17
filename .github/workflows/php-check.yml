@@ -74,7 +74,7 @@ jobs:
           done
           curl --silent --show-error --fail http://127.0.0.1:8080/api/health
           node backend/tests/BrowserSmokeE2E.mjs /tmp/lost-found-http-fixture.json
-          mysql -h 127.0.0.1 -uroot -pintegration-test-password lost_and_found -e "DELETE FROM rate_limit_buckets"
+          mysql -h 127.0.0.1 -uroot -pintegration-test-password lost_and_found -e "DELETE FROM rate_limit_buckets; DELETE FROM system_settings WHERE setting_key = 'matching'"
           node backend/tests/HttpWorkflowE2E.mjs /tmp/lost-found-http-fixture.json
 
       - name: Validate frontend JavaScript syntax
