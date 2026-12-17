@@ -4,6 +4,8 @@
   const app = document.getElementById('app');
   const toastRegion = document.getElementById('toast-region');
   const state = { user: null, csrf: null, tab: 'overview', cache: {} };
+  const savedTheme = ['light', 'dark', 'campus'].includes(localStorage.getItem('rucu-theme')) ? localStorage.getItem('rucu-theme') : 'light';
+  document.body.dataset.theme = savedTheme;
   const roleNames = { student: 'Mwanafunzi / Mwanachuo', officer: 'Afisa wa Lost & Found', admin: 'Msimamizi wa Mfumo' };
   const statusNames = {
     submitted: 'Imepokelewa', under_review: 'Inakaguliwa', possible_match: 'Ina match',
@@ -99,6 +101,66 @@
       '</h1><p>' + escapeHtml(description) + '</p></div>' + action + '</div>';
   }
 
+
+  function setTheme(theme) {
+    if (!['light', 'dark', 'campus'].includes(theme)) return;
+    document.body.dataset.theme = theme;
+    localStorage.setItem('rucu-theme', theme);
+    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
+    });
+  }
+
+  function themeControl() {
+    const current = document.body.dataset.theme || 'light';
+    return '<div class="theme-control" aria-label="Badili theme">' +
+      [['light','Light'],['dark','Dark'],['campus','Campus']].map(([value,label]) =>
+        '<button type="button" data-action="set-theme" data-theme-choice="' + value +
+        '" aria-pressed="' + (current === value) + '">' + label + '</button>').join('') + '</div>';
+  }
+
+  function renderLanding() {
+    state.user = null;
+    app.innerHTML = `
+      <div class="landing-page">
+        <header class="landing-nav">
+          <div class="landing-brand"><span class="landing-brand-mark">LF</span><span>RUCU <span class="text-secondary">Lost & Found</span></span></div>
+          <div class="landing-nav-actions">${themeControl()}
+            <button class="btn btn-outline-success btn-sm px-3" data-action="landing-auth" data-mode="login">Ingia</button>
+            <button class="btn btn-success btn-sm px-3" data-action="landing-auth" data-mode="register">Fungua akaunti</button>
+          </div>
+        </header>
+        <main>
+          <section class="landing-hero">
+            <div>
+              <div class="landing-eyebrow">Huduma rasmi ya RUCU</div>
+              <h1>Kitu kimepotea? <span>Tukitafute pamoja.</span></h1>
+              <p class="landing-lead">Sehemu moja ya kuripoti vitu vilivyopotea au kupatikana chuoni, kufuatilia taarifa na kurejesha mali kwa njia salama na yenye uwazi.</p>
+              <div class="landing-hero-actions">
+                <button class="btn btn-success btn-lg px-4" data-action="landing-auth" data-mode="register">Anza kutumia mfumo <span aria-hidden="true">→</span></button>
+                <button class="btn btn-outline-success btn-lg px-4" data-action="landing-auth" data-mode="login">Ingia kwenye akaunti</button>
+              </div>
+              <p class="small text-secondary mt-3 mb-0">Kwa wanachuo na watumishi wa RUCU.</p>
+            </div>
+            <div class="landing-visual">
+              <img class="landing-photo" src="https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=85" alt="Picha ya mfano wa mazingira ya chuo kikuu" loading="eager">
+              <div class="landing-photo-frame"></div>
+              <div class="landing-photo-tag">Poteza. Ripoti. Linganisha. Rejesha.</div>
+            </div>
+          </section>
+          <section class="landing-section">
+            <div class="landing-section-head"><div class="landing-eyebrow">Jinsi inavyofanya kazi</div><h2>Kurudisha kilichopotea, hatua kwa hatua.</h2><p class="text-secondary">Mfumo unaunganisha ripoti, mapendekezo ya vitu vinavyofanana na uhakiki wa Officer katika sehemu moja.</p></div>
+            <div class="row g-3">
+              <div class="col-md-4"><article class="landing-feature"><div class="landing-feature-icon">＋</div><h3>1. Toa taarifa</h3><p>Ripoti kitu ulichopoteza au ulichokipata kwa maelezo yanayosaidia kukitambua.</p></article></div>
+              <div class="col-md-4"><article class="landing-feature"><div class="landing-feature-icon">⌕</div><h3>2. Pata ulinganifu</h3><p>Angalia mapendekezo ya vitu vinavyoweza kufanana na taarifa yako.</p></article></div>
+              <div class="col-md-4"><article class="landing-feature"><div class="landing-feature-icon">✓</div><h3>3. Hakiki na rejesha</h3><p>Officer huthibitisha umiliki kabla ya kitu kukabidhiwa kwa mhusika.</p></article></div>
+            </div>
+          </section>
+        </main>
+        <footer class="landing-footer"><span>RUCU Lost & Found · Mfumo wa vitu vilivyopotea na kupatikana</span><span>Developed by Dream in Binary</span></footer>
+      </div>`;
+  }
+
   function renderAuth(mode = 'login') {
     state.user = null;
     const registerFields = mode === 'register'
@@ -161,7 +223,7 @@
     app.innerHTML = `
       <header class="app-topbar"><div class="topbar-inner">
         <div class="brand-lockup"><div class="brand-symbol">LF</div><div><div class="brand-name">RUCU Lost & Found</div><div class="brand-subtitle">Mfumo wa vitu vilivyopotea na kupatikana</div></div></div>
-        <div class="topbar-actions"><div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div><div class="text-secondary" style="font-size:.7rem">${escapeHtml(roleNames[state.user.role] || state.user.role)}</div></div></div><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
+        <div class="topbar-actions">${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div><div class="text-secondary" style="font-size:.7rem">${escapeHtml(roleNames[state.user.role] || state.user.role)}</div></div></div><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
       </div></header>
       <div class="app-layout">
         <aside class="sidebar"><div class="sidebar-label">Menyu kuu</div><nav class="side-nav" id="side-nav"></nav>
@@ -547,6 +609,8 @@
     const action = control.dataset.action;
     try {
       if (action === 'auth-mode') { renderAuth(control.dataset.mode); return; }
+      if (action === 'landing-auth') { renderAuth(control.dataset.mode); return; }
+      if (action === 'set-theme') { setTheme(control.dataset.themeChoice); return; }
       if (action === 'navigate') { loadTab(control.dataset.tab); return; }
       if (action === 'reload-tab') { loadTab(state.tab); return; }
       if (action === 'logout') {
@@ -615,7 +679,7 @@
       await ensureCsrf();
       renderShell();
     } catch (error) {
-      renderAuth('login');
+      renderLanding();
     }
   }
 
