@@ -112,7 +112,25 @@ Set the generated value as `APP_OWNERSHIP_ENCRYPTION_KEY` in the server environm
 
 The report request accepts `report_type` (`lost` or `found`), `category_id`, `item_name`, `description`, `incident_date` (YYYY-MM-DD), and `location`. Optional attributes are `colour`, `brand_model`, `distinctive_features`, and `approximate_time`. A lost report must include `ownership_clue`; a found report must include `custody_location`.
 
-Ownership clues are encrypted with libsodium before they are stored in `private_ownership_clues`. They are not included in report creation responses or the user's report list. Officer-only clue retrieval is not implemented yet and must be added behind an explicit officer authorization check before any officer interface uses these records.
+Ownership clues are encrypted with libsodium before they are stored in `private_ownership_clues`. They are not included in report creation responses or the user's report list. The report-detail endpoint exposes the clue only to an authenticated, active Officer.
+
+
+## Matching Engine
+
+When a new report is submitted, the backend searches for opposite-type reports in the same category and within a 30-day date window. It evaluates non-secret attributes using a deterministic weighted score:
+
+- Category: 5 points (a category mismatch is rejected).
+- Item name: 20; brand/model: 15; colour: 10.
+- Distinctive features: 15; description: 10; location: 10.
+- Incident date: up to 10; approximate time: up to 5.
+
+Text similarity uses normalized word overlap. Suggestions scoring at least 30/100 are saved in `matches` with short, non-sensitive reasons. Candidate search is limited to 100 records per submitted report. A unique lost/found pair prevents duplicate records; existing Officer review decisions are preserved when a pair is encountered again.
+
+- `GET /api/officer/matches` — lists pending possible matches, highest score first, with pagination. Requires an active Officer session.
+- The matching engine never reads or uses `private_ownership_clues`. A score is only a lead for Officer review, not proof of ownership.
+- Matching errors are logged without blocking a user from submitting a report.
+
+This first version is intentionally explainable and rule-based. It is not machine learning, and the score/threshold should be evaluated against real, reviewed university cases before being treated as a reliable measure.
 
 
 ## Officer Review API
