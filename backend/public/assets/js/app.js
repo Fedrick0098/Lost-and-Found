@@ -896,7 +896,7 @@
         '<div class="notification-item ' + (item.read_at ? 'read' : '') + '"><span class="notification-dot"></span><div class="flex-grow-1"><div class="notification-title">' +
         escapeHtml(item.title) + '</div><div class="notification-message">' + escapeHtml(item.message) +
         '</div><div class="notification-time">' + dateLabel(item.created_at) + '</div>' +
-        (['possible_match', 'possible_match_admin', 'match_under_review', 'match_confirmed', 'match_dismissed'].includes(item.event_type) ? '<button class="btn btn-sm btn-success mt-2" data-action="open-match-notification" data-notification="' +
+        (['possible_match', 'possible_match_admin', 'match_under_review', 'match_confirmed'].includes(item.event_type) ? '<button class="btn btn-sm btn-success mt-2" data-action="open-match-notification" data-notification="' +
           escapeHtml(item.id) + '">Angalia ulinganifu</button>' : '') + '</div>' +
         (!item.read_at ? '<button class="btn btn-sm btn-outline-secondary align-self-center" data-action="read-notification" data-notification="' +
           escapeHtml(item.id) + '">Soma</button>' : '') + '</div>'
