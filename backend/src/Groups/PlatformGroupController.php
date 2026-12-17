@@ -128,6 +128,120 @@ final class PlatformGroupController
         JsonResponse::send(['success' => true, 'message' => 'Group limeondolewa. Ripoti kuu zimehifadhiwa.']);
     }
 
+    /** List group members and active Students available to add. */
+    public static function members(PDO $pdo, int $groupId): void
+    {
+        $group = $pdo->prepare('SELECT id, name, course_id FROM platform_groups WHERE id = :id AND is_active = 1 LIMIT 1');
+        $group->execute(['id' => $groupId]);
+        $groupInfo = $group->fetch(PDO::FETCH_ASSOC);
+        if (!$groupInfo) {
+            JsonResponse::send(['success' => false, 'message' => 'Group halipatikani.'], 404);
+        }
+
+        $members = $pdo->prepare(
+            "SELECT u.id, u.full_name, u.email, c.code AS course_code, gm.joined_at
+             FROM platform_group_members gm
+             INNER JOIN users u ON u.id = gm.user_id
+             LEFT JOIN courses c ON c.id = u.course_id
+             WHERE gm.group_id = :group_id
+             ORDER BY u.full_name ASC"
+        );
+        $members->execute(['group_id' => $groupId]);
+
+        $available = $pdo->prepare(
+            "SELECT u.id, u.full_name, u.email, c.code AS course_code
+             FROM users u
+             INNER JOIN roles r ON r.id = u.role_id
+             LEFT JOIN courses c ON c.id = u.course_id
+             LEFT JOIN platform_group_members gm ON gm.group_id = :member_group AND gm.user_id = u.id
+             WHERE r.name = 'student' AND u.account_status = 'active'
+               AND gm.id IS NULL
+               AND (:course_id IS NULL OR u.course_id = :course_filter)
+             ORDER BY u.full_name ASC LIMIT 200"
+        );
+        $available->execute([
+            'member_group' => $groupId,
+            'course_id' => $groupInfo['course_id'],
+            'course_filter' => $groupInfo['course_id'],
+        ]);
+
+        JsonResponse::send(['success' => true, 'data' => [
+            'group' => $groupInfo,
+            'members' => $members->fetchAll(PDO::FETCH_ASSOC),
+            'available_students' => $available->fetchAll(PDO::FETCH_ASSOC),
+        ]]);
+    }
+
+    /** Admin manually adds an active Student to a group. */
+    public static function addMember(PDO $pdo, int $groupId, array $input): void
+    {
+        $userId = $input['user_id'] ?? null;
+        if (filter_var($userId, FILTER_VALIDATE_INT) === false || (int) $userId < 1) {
+            self::error('Chagua mwanafunzi sahihi.');
+        }
+
+        $group = $pdo->prepare('SELECT id, course_id FROM platform_groups WHERE id = :id AND is_active = 1 LIMIT 1');
+        $group->execute(['id' => $groupId]);
+        $groupInfo = $group->fetch(PDO::FETCH_ASSOC);
+        if (!$groupInfo) {
+            JsonResponse::send(['success' => false, 'message' => 'Group halipatikani.'], 404);
+        }
+
+        $student = $pdo->prepare(
+            "SELECT u.id, u.course_id FROM users u
+             INNER JOIN roles r ON r.id = u.role_id
+             WHERE u.id = :id AND r.name = 'student' AND u.account_status = 'active' LIMIT 1"
+        );
+        $student->execute(['id' => (int) $userId]);
+        $studentInfo = $student->fetch(PDO::FETCH_ASSOC);
+        if (!$studentInfo) {
+            self::error('Mwanafunzi hayupo au akaunti yake haijaruhusiwa.');
+        }
+        if ($groupInfo['course_id'] !== null && (int) $groupInfo['course_id'] !== (int) $studentInfo['course_id']) {
+            self::error('Mwanafunzi huyu si wa course inayolengwa na group hili.');
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $exclude = $pdo->prepare('DELETE FROM platform_group_member_exclusions WHERE group_id = :group_id AND user_id = :user_id');
+            $exclude->execute(['group_id' => $groupId, 'user_id' => (int) $userId]);
+            $add = $pdo->prepare('INSERT IGNORE INTO platform_group_members (group_id, user_id) VALUES (:group_id, :user_id)');
+            $add->execute(['group_id' => $groupId, 'user_id' => (int) $userId]);
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
+
+        JsonResponse::send(['success' => true, 'message' => 'Mwanafunzi ameongezwa kwenye group.']);
+    }
+
+    /** Admin removes a member and prevents automatic course sync from re-adding them. */
+    public static function removeMember(PDO $pdo, int $groupId, int $userId): void
+    {
+        $group = $pdo->prepare('SELECT id FROM platform_groups WHERE id = :id LIMIT 1');
+        $group->execute(['id' => $groupId]);
+        if (!$group->fetchColumn()) {
+            JsonResponse::send(['success' => false, 'message' => 'Group halipatikani.'], 404);
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $remove = $pdo->prepare('DELETE FROM platform_group_members WHERE group_id = :group_id AND user_id = :user_id');
+            $remove->execute(['group_id' => $groupId, 'user_id' => $userId]);
+            if ($remove->rowCount() > 0) {
+                $exclude = $pdo->prepare('INSERT IGNORE INTO platform_group_member_exclusions (group_id, user_id) VALUES (:group_id, :user_id)');
+                $exclude->execute(['group_id' => $groupId, 'user_id' => $userId]);
+            }
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
+
+        JsonResponse::send(['success' => true, 'message' => 'Mwanafunzi ameondolewa kwenye group.']);
+    }
+
     /** Public-safe feed; Students can only read groups they belong to. */
     public static function reports(PDO $pdo, int $groupId, array $user): void
     {
@@ -177,7 +291,11 @@ final class PlatformGroupController
              WHERE g.is_active = 1
                AND u.account_status = 'active'
                AND r.name = 'student'
-               AND (g.course_id IS NULL OR g.course_id = :course_id)"
+               AND (g.course_id IS NULL OR g.course_id = :course_id)
+               AND NOT EXISTS (
+                   SELECT 1 FROM platform_group_member_exclusions e
+                   WHERE e.group_id = g.id AND e.user_id = u.id
+               )"
         );
         $statement->execute([
             'user_id' => $userId,
