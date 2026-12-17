@@ -434,8 +434,11 @@
       escapeHtml(match.found_colour || 'Haijatajwa') + ' · Mahali: ' + escapeHtml(match.found_location) +
       '</div><div class="reason-list">' + reasons.map((reason) => '<span class="reason-chip">' +
         escapeHtml(typeof reason === 'string' ? reason : (reason.label || reason.reason || 'Kigezo kinafanana')) +
-        '</span>').join('') + '</div><div class="alert alert-light small mt-3 mb-0">Huu ni ulinganifu wa awali, si uthibitisho wa umiliki. Msimamizi atakagua taarifa kabla ya hatua ya claim.</div><div class="d-flex justify-content-end mt-3"><button class="btn btn-sm btn-success" data-action="open-claim" data-match="' +
-      escapeHtml(match.id) + '">Wasilisha claim</button></div></article>';
+        '</span>').join('') + '</div>' +
+      (match.review_status === 'confirmed'
+        ? '<div class="alert alert-success small mt-3 mb-0">Msimamizi amethibitisha ulinganifu wa awali. Unaweza kuwasilisha claim ili umiliki wako uhakikiwe.</div><div class="d-flex justify-content-end mt-3"><button class="btn btn-sm btn-success" data-action="open-claim" data-match="' + escapeHtml(match.id) + '">Wasilisha claim</button></div>'
+        : '<div class="alert alert-light small mt-3 mb-0">Huu ni ulinganifu wa awali. Subiri ukaguzi na uthibitisho wa Msimamizi kabla ya kuwasilisha claim.</div>') +
+      '</article>';
   }
 
   function claimCard(claim) {
@@ -559,9 +562,11 @@
       '<div class="data-meta mt-2">Lost: ' + escapeHtml(match.lost_location) + ' · Found: ' +
       escapeHtml(match.found_location) + '</div><div class="reason-list">' +
       reasons.map((reason) => '<span class="reason-chip">' + escapeHtml(typeof reason === 'string' ? reason : (reason.label || reason.reason || 'Kigezo kinafanana')) + '</span>').join('') +
-      '</div><div class="data-meta mt-2">' + matchConfidenceLabel(match.score) + '</div><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">' + pill(match.review_status) +
-      (match.review_status === 'suggested' ? '<button class="btn btn-sm btn-success" data-action="review-match" data-match="' + escapeHtml(match.id) + '">Anza ukaguzi</button>' : '<span class="small text-success">Ukaguzi umeanza</span>') +
-      '</div></article>';
+      '</div><div class="data-meta mt-2">' + matchConfidenceLabel(match.score) + '</div>' +
+      (match.review_status === 'suggested'
+        ? '<div class="d-flex justify-content-end mt-3"><button class="btn btn-sm btn-success" data-action="review-match" data-match="' + escapeHtml(match.id) + '">Anza ukaguzi</button></div>'
+        : '<div class="mt-3"><label class="form-label small" for="match-decision-reason-' + escapeHtml(match.id) + '">Sababu ya uamuzi (inahitajika ukikataa)</label><textarea class="form-control form-control-sm mb-2" id="match-decision-reason-' + escapeHtml(match.id) + '" rows="2" maxlength="2000" placeholder="Eleza sababu ikiwa taarifa hazifanani..."></textarea><div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-success" data-action="decide-match" data-match="' + escapeHtml(match.id) + '" data-decision="confirmed">Thibitisha match</button><button class="btn btn-sm btn-outline-danger" data-action="decide-match" data-match="' + escapeHtml(match.id) + '" data-decision="dismissed">Kataa match</button></div></div>') +
+      '</article>';
   }
 
   function officerClaimCard(claim) {
@@ -891,7 +896,7 @@
         '<div class="notification-item ' + (item.read_at ? 'read' : '') + '"><span class="notification-dot"></span><div class="flex-grow-1"><div class="notification-title">' +
         escapeHtml(item.title) + '</div><div class="notification-message">' + escapeHtml(item.message) +
         '</div><div class="notification-time">' + dateLabel(item.created_at) + '</div>' +
-        (['possible_match', 'possible_match_admin'].includes(item.event_type) ? '<button class="btn btn-sm btn-success mt-2" data-action="open-match-notification" data-notification="' +
+        (['possible_match', 'possible_match_admin', 'match_under_review', 'match_confirmed', 'match_dismissed'].includes(item.event_type) ? '<button class="btn btn-sm btn-success mt-2" data-action="open-match-notification" data-notification="' +
           escapeHtml(item.id) + '">Angalia ulinganifu</button>' : '') + '</div>' +
         (!item.read_at ? '<button class="btn btn-sm btn-outline-secondary align-self-center" data-action="read-notification" data-notification="' +
           escapeHtml(item.id) + '">Soma</button>' : '') + '</div>'
@@ -1189,6 +1194,26 @@
           body: {}
         });
         toast('Match imewekwa kwenye ukaguzi. Mwanafunzi amearifiwa.');
+        await loadTab('matches');
+        return;
+      }
+      if (action === 'decide-match') {
+        const matchId = control.dataset.match;
+        const decision = control.dataset.decision;
+        const reason = document.getElementById('match-decision-reason-' + matchId)?.value?.trim() || '';
+        if (decision === 'dismissed' && reason.length < 5) {
+          toast('Eleza sababu ya kukataa match kwa angalau herufi 5.', 'error');
+          return;
+        }
+        const prompt = decision === 'confirmed'
+          ? 'Unathibitisha kuwa taarifa hizi zina ulinganifu unaostahili kuruhusu claim?'
+          : 'Unakataa match hii na kumtumia mwanafunzi sababu uliyoandika?';
+        if (!window.confirm(prompt)) return;
+        await api('/api/officer/matches/' + encodeURIComponent(matchId) + '/decision', {
+          method: 'PATCH',
+          body: { decision, reason: reason || null }
+        });
+        toast(decision === 'confirmed' ? 'Match imethibitishwa; mwanafunzi amearifiwa.' : 'Match imekataliwa; mwanafunzi amearifiwa.');
         await loadTab('matches');
         return;
       }
