@@ -1,0 +1,52 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../src/Matching/MatchingService.php';
+
+use App\\Matching\\MatchingService;
+
+$lost = [
+    'category_id' => 1,
+    'item_name' => 'Samsung Galaxy A15',
+    'brand_model' => 'Samsung A15',
+    'colour' => 'Black',
+    'distinctive_features' => 'Cracked screen at top right',
+    'description' => 'Black Samsung phone with cracked screen',
+    'location' => 'RUCU Library',
+    'incident_date' => '2026-12-10',
+    'approximate_time' => '10:30:00',
+    'ownership_clue' => 'Private secret that must never be used',
+];
+
+$found = [
+    'category_id' => 1,
+    'item_name' => 'Samsung Galaxy A15 phone',
+    'brand_model' => 'Samsung A15',
+    'colour' => 'Black',
+    'distinctive_features' => 'Cracked screen top right corner',
+    'description' => 'Samsung phone black with a cracked screen',
+    'location' => 'RUCU Library',
+    'incident_date' => '2026-12-11',
+    'approximate_time' => '10:45:00',
+    'ownership_clue' => 'A different secret',
+];
+
+$result = MatchingService::score($lost, $found);
+assert($result['score'] > 70.0, 'Similar reports should receive a strong score.');
+assert($result['score'] <= 100.0, 'Score must not exceed 100.');
+assert($result['reasons'] !== [], 'A possible match should include explanations.');
+
+$otherCategory = $found;
+$otherCategory['category_id'] = 2;
+$rejected = MatchingService::score($lost, $otherCategory);
+assert($rejected['score'] === 0.0, 'Different categories must not match.');
+
+$withoutSecret = $lost;
+unset($withoutSecret['ownership_clue']);
+$withoutSecretResult = MatchingService::score($withoutSecret, $found);
+assert(
+    $withoutSecretResult['score'] === $result['score'],
+    'Ownership clues must not affect matching scores.'
+);
+
+echo "MatchingService tests passed.\\n";
