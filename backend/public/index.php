@@ -10,6 +10,8 @@ use App\Security\SessionManager;
 use App\Reports\ReportController;
 use App\Officer\OfficerController;
 use App\Officer\MatchController;
+use App\Claims\ClaimController;
+use App\Officer\OfficerClaimController;
 
 require_once __DIR__ . '/../src/Http/JsonResponse.php';
 require_once __DIR__ . '/../src/Http/Request.php';
@@ -21,6 +23,8 @@ require_once __DIR__ . '/../src/Security/SecretEncryption.php';
 require_once __DIR__ . '/../src/Reports/ReportController.php';
 require_once __DIR__ . '/../src/Officer/OfficerController.php';
 require_once __DIR__ . '/../src/Officer/MatchController.php';
+require_once __DIR__ . '/../src/Claims/ClaimController.php';
+require_once __DIR__ . '/../src/Officer/OfficerClaimController.php';
 
 header('X-Content-Type-Options: nosniff');
 
@@ -32,7 +36,7 @@ if ($path === '') {
     $path = '/';
 }
 
-if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || $path === '/api/reports') {
+if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || $path === '/api/reports') {
     SessionManager::start();
 }
 
@@ -289,6 +293,109 @@ if ($officerMatchesRoute || $officerReportsRoute || $officerReportMatch || $offi
         JsonResponse::send([
             'success' => false,
             'message' => 'Huduma haipatikani kwa sasa. Tafadhali jaribu tena.',
+        ], 503);
+    }
+}
+
+
+$claimsMineRoute = $path === '/api/claims/mine';
+$claimsCreateRoute = $path === '/api/claims';
+
+if ($claimsMineRoute || $claimsCreateRoute) {
+    $requiredMethod = $claimsCreateRoute ? 'POST' : 'GET';
+
+    if ($method !== $requiredMethod) {
+        header('Allow: ' . $requiredMethod);
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Method not allowed.',
+        ], 405);
+    }
+
+    if ($claimsCreateRoute && !SessionManager::verifyCsrf()) {
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'CSRF token haipo au si sahihi.',
+        ], 419);
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $user = AuthGuard::requireRole($pdo, ['student', 'officer', 'admin']);
+
+        if ($claimsMineRoute) {
+            ClaimController::mine($pdo, (int) $user['id']);
+        }
+
+        ClaimController::create($pdo, (int) $user['id'], Request::json());
+    } catch (Throwable $exception) {
+        error_log('Claim request failed: ' . $exception->getMessage());
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Huduma ya claim haipatikani kwa sasa.',
+        ], 503);
+    }
+}
+
+$officerClaimsRoute = $path === '/api/officer/claims';
+$officerClaimShow = preg_match('#^/api/officer/claims/([1-9][0-9]*)$#', $path, $claimMatches) === 1;
+$officerClaimDecision = preg_match('#^/api/officer/claims/([1-9][0-9]*)/decision$#', $path, $decisionMatches) === 1;
+$officerClaimHandover = preg_match('#^/api/officer/claims/([1-9][0-9]*)/handover$#', $path, $handoverMatches) === 1;
+
+if ($officerClaimsRoute || $officerClaimShow || $officerClaimDecision || $officerClaimHandover) {
+    $requiredMethod = ($officerClaimsRoute || $officerClaimShow)
+        ? 'GET'
+        : ($officerClaimHandover ? 'POST' : 'PATCH');
+
+    if ($method !== $requiredMethod) {
+        header('Allow: ' . $requiredMethod);
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Method not allowed.',
+        ], 405);
+    }
+
+    if ($method !== 'GET' && !SessionManager::verifyCsrf()) {
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'CSRF token haipo au si sahihi.',
+        ], 419);
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $officer = AuthGuard::requireRole($pdo, ['officer']);
+
+        if ($officerClaimsRoute) {
+            OfficerClaimController::index($pdo);
+        }
+
+        if ($officerClaimShow) {
+            OfficerClaimController::show($pdo, (int) $claimMatches[1]);
+        }
+
+        if ($officerClaimDecision) {
+            OfficerClaimController::decide(
+                $pdo,
+                (int) $decisionMatches[1],
+                (int) $officer['id'],
+                Request::json()
+            );
+        }
+
+        OfficerClaimController::handover(
+            $pdo,
+            (int) $handoverMatches[1],
+            (int) $officer['id'],
+            Request::json()
+        );
+    } catch (Throwable $exception) {
+        error_log('Officer claim request failed: ' . $exception->getMessage());
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Huduma ya Officer haipatikani kwa sasa.',
         ], 503);
     }
 }
