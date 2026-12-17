@@ -1,8 +1,6 @@
 <?php
 declare(strict_types=1);
 
-use PDO;
-
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit("Not found.\n");
