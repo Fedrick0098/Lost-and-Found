@@ -122,7 +122,7 @@ Administrator API routes:
 - `GET /api/admin/settings/matching` — returns the active Matching Engine thresholds and scoring weights.
 - `PATCH /api/admin/settings/matching` — updates the matching configuration. The minimum score is 0–100, candidate window 1–365 days, candidate limit 1–500, and all scoring weights must total exactly 100%.
 
-Both routes require an authenticated active administrator. The PATCH request also requires the session CSRF token in `X-CSRF-Token`. Account status changes and their audit records are written in one database transaction. The final active administrator cannot be suspended through this endpoint. Matching settings are also Admin-only; updates require CSRF, are validated server-side, and are recorded in the Admin activity log. Matching defaults remain available until the Admin saves a custom configuration.
+These administrator routes require an authenticated active administrator. The PATCH request also requires the session CSRF token in `X-CSRF-Token`. Account status changes and their audit records are written in one database transaction. The final active administrator cannot be suspended through this endpoint. Matching settings are also Admin-only; updates require CSRF, are validated server-side, and are recorded in the Admin activity log. Matching defaults remain available until the Admin saves a custom configuration.
 
 
 ## Lost and Found Reports API
