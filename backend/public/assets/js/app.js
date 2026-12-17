@@ -118,6 +118,7 @@
     'Tengeneza group jipya':'Create a new group', 'Jina la group':'Group name',
     'Walengwa':'Audience', 'Maelezo (hiari)':'Description (optional)',
     'Tengeneza group':'Create group', 'Groups zilizopo':'Existing groups',
+    'Usimamizi wa Groups za Mfumo':'Centralized Groups Management',
     'Futa group':'Delete group', 'Hakuna taarifa bado':'No information yet',
     'Andika jina la group.':'Enter a group name.', 'Chagua mwanafunzi kwanza.':'Select a student first.',
     'Mwanafunzi ameongezwa kwenye group.':'Student added to the group.',
@@ -940,7 +941,7 @@
     ).join('');
 
     document.getElementById('main-content').innerHTML =
-      heading('Centralized Groups Management', 'Tengeneza na simamia communication groups za ndani ya RUCU Lost & Found.') +
+      heading('Usimamizi wa Groups za Mfumo', 'Tengeneza na simamia communication groups za ndani ya RUCU Lost & Found.') +
       '<div class="alert alert-info small">Haya ni makundi ya ndani ya mfumo, si WhatsApp groups. Ripoti mpya huingia kwenye groups zote zinazotumika; Matching Intelligence Engine hulinganisha taarifa kutoka database nzima, hata zikitoka groups tofauti.</div>' +
       '<section class="panel mb-4"><h3 class="section-title">Tengeneza group jipya</h3>' +
       '<div class="row g-3"><div class="col-md-5"><label class="form-label" for="platform-group-name">Jina la group</label>' +
