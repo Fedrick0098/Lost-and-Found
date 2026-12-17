@@ -97,7 +97,7 @@ final class CommunicationController
                 'description' => $description !== '' ? $description : null,
                 'created_by' => $adminId,
             ]);
-        } catch (\\PDOException $exception) {
+        } catch (\PDOException $exception) {
             if ($exception->getCode() === '23000') {
                 JsonResponse::send(['success' => false, 'message' => 'Group lenye jina hili limeshasajiliwa.'], 409);
             }
