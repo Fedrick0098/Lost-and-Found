@@ -99,6 +99,8 @@ try {
   await mobile.locator('#ownership-clue').fill('A small handwritten mark beneath the battery cover.');
   const createReportResponse = mobile.waitForResponse((response) =>
     response.url().endsWith('/api/reports') && response.request().method() === 'POST', { timeout: 15000 });
+  const myReportsResponsePromise = mobile.waitForResponse((response) =>
+    response.url().endsWith('/api/reports/mine') && response.request().method() === 'GET', { timeout: 20000 });
   await mobile.locator('#report-form button[type="submit"]').click();
   const reportResponse = await createReportResponse;
   const reportPayload = await reportResponse.json();
@@ -107,8 +109,7 @@ try {
     (reportPayload.message || JSON.stringify(reportPayload)));
   assert.equal(reportPayload.success, true, 'Student report submission was not accepted: ' + JSON.stringify(reportPayload));
   await mobile.getByRole('heading', { name: 'Ripoti zangu' }).waitFor({ timeout: 15000 });
-  const myReportsResponse = await mobile.waitForResponse((response) =>
-    response.url().endsWith('/api/reports/mine') && response.request().method() === 'GET', { timeout: 15000 });
+  const myReportsResponse = await myReportsResponsePromise;
   const myReportsPayload = await myReportsResponse.json();
   assert.ok((myReportsPayload.data?.reports || []).some((report) => report.item_name === browserReportName),
     'Created report was not returned by /api/reports/mine: ' + JSON.stringify(myReportsPayload.data?.reports || []));
