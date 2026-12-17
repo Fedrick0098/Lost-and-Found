@@ -6,8 +6,8 @@ declare(strict_types=1);
  *
  * This test exercises the real MatchingService against MySQL, then verifies
  * the database constraints and persisted state transitions used by claim
- * review and handover. HTTP authorization/controller responses are covered
- * separately by the application contract tests and still need browser/API E2E.
+ * review and handover. The separate HttpWorkflowE2E.mjs suite exercises the
+ * actual front controller and authenticated Student/Admin API workflows.
  */
 
 require_once __DIR__ . '/../src/Matching/MatchingService.php';
