@@ -123,4 +123,52 @@ expect(
     'Reports from different platform groups must remain eligible for cross-group matching.'
 );
 
+// Bilingual RUCU scenario: "simu nyeusi" and "black phone" should normalize together.
+$swahiliLost = [
+    'category_id' => 3,
+    'item_name' => 'Simu nyeusi',
+    'description' => 'Simu yangu nyeusi imepotea karibu na maktaba.',
+    'colour' => 'Nyeusi',
+    'location' => 'RUCU Library',
+    'incident_date' => '2026-12-10',
+    'approximate_time' => '09:10:00',
+];
+$englishFound = [
+    'category_id' => 3,
+    'item_name' => 'Black phone',
+    'description' => 'Black mobile phone found near library.',
+    'colour' => 'Black',
+    'location' => 'RUCU Library',
+    'incident_date' => '2026-12-10',
+    'approximate_time' => '09:20:00',
+];
+$bilingualMatch = MatchingService::score($swahiliLost, $englishFound);
+expect(
+    $bilingualMatch['score'] >= 60.0,
+    'Common Swahili and English item terms should produce a strong bilingual match.'
+);
+
+$shortReport = ['category_id' => 4, 'item_name' => 'Black laptop'];
+$longReport = [
+    'category_id' => 4,
+    'item_name' => 'Laptop',
+    'description' => 'A black laptop was found outside the university library yesterday.',
+];
+$shortLongMatch = MatchingService::score($shortReport, $longReport);
+expect(
+    $shortLongMatch['score'] > 20.0,
+    'Containment similarity should recognize meaningful overlap in short and long reports.'
+);
+
+$nearTime = $swahiliLost;
+$nearTime['approximate_time'] = '09:15:00';
+$farTime = $swahiliLost;
+$farTime['approximate_time'] = '16:00:00';
+$nearTimeScore = MatchingService::score($swahiliLost, $nearTime)['score'];
+$farTimeScore = MatchingService::score($swahiliLost, $farTime)['score'];
+expect(
+    $nearTimeScore > $farTimeScore,
+    'Times close to each other should score higher than distant times.'
+);
+
 echo "MatchingService tests passed.\n";
