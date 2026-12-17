@@ -289,7 +289,7 @@
     if (state.user.role === 'admin') return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zote'], ['matches', '◎', 'Ulinganishaji'],
       ['claims', '✓', 'Uhakiki wa madai'], ['pending', '♙', 'Akaunti zinazosubiri'],
-      ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya usimamizi'], ['notifications', '♧', 'Taarifa']
+      ['whatsapp', '◉', 'Usambazaji WhatsApp'], ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya usimamizi'], ['notifications', '♧', 'Taarifa']
     ];
     return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zangu'], ['create', '+', 'Ripoti kitu'],
@@ -664,8 +664,37 @@
         }).join('') : emptyState('▤', 'Hakuna historia bado', 'Mabadiliko ya akaunti yataonekana hapa.'));
       return;
     }
+    if (tab === 'whatsapp') { await renderAdminWhatsAppReports(); return; }
     if (tab === 'announcements') { await renderAdminAnnouncements(); return; }
     if (tab === 'notifications') { await renderNotifications(); return; }
+  }
+
+
+  async function renderAdminWhatsAppReports() {
+    const data = await api('/api/admin/whatsapp/reports');
+    const reports = data.reports || [];
+    const cards = reports.map((report) => {
+      const encodedMessage = encodeURIComponent(report.whatsapp_message || '');
+      return '<article class="data-card"><div class="data-card-head"><div><h3>' +
+        escapeHtml(report.item_name) + '</h3><div class="data-meta">' +
+        escapeHtml(report.reference_code) + ' · ' +
+        (report.report_type === 'lost' ? 'Kimepotea' : 'Kimepatikana') +
+        '</div></div>' + pill(report.report_type === 'lost' ? 'submitted' : 'possible_match') +
+        '</div><div class="data-meta mb-2">' + escapeHtml(report.location) + ' · ' +
+        escapeHtml(report.incident_date) + '</div><div class="d-flex flex-wrap gap-2">' +
+        '<button type="button" class="btn btn-sm btn-outline-success" data-action="copy-whatsapp" data-message="' +
+        escapeHtml(encodedMessage) + '">Nakili ujumbe</button>' +
+        '<button type="button" class="btn btn-sm btn-success" data-action="open-whatsapp" data-url="' +
+        escapeHtml(report.whatsapp_share_url) + '">Fungua WhatsApp</button></div></article>';
+    }).join('');
+
+    document.getElementById('main-content').innerHTML =
+      heading('Usambazaji wa WhatsApp', 'Chagua ripoti, kisha ishiriki kwenye groups husika za RUCU.') +
+      '<div class="alert alert-info small">Ujumbe una taarifa za umma pekee. Siri za umiliki na taarifa za ndani hazijumuishwi. WhatsApp itakuomba uchague group au wapokeaji na uthibitishe kutuma; mfumo hautumi ujumbe wenyewe.</div>' +
+      '<div class="d-flex justify-content-between align-items-center mb-3"><span class="data-meta">Ripoti za karibuni zisizozidi 50</span>' +
+      '<button type="button" class="btn btn-sm btn-outline-secondary" data-action="reload-tab">Onyesha upya</button></div>' +
+      (cards ? '<div class="panel">' + cards + '</div>' :
+        emptyState('◉', 'Hakuna ripoti za kushiriki', 'Ripoti mpya zitaonekana hapa baada ya kuwasilishwa.'));
   }
 
   async function renderAnnouncements() {
@@ -867,6 +896,31 @@
         const message = document.getElementById('claim-response-' + id)?.value || '';
         await api('/api/claims/' + encodeURIComponent(id) + '/response', { method: 'PATCH', body: { message } });
         toast('Jibu lako limetumwa kwa Msimamizi.'); loadTab('claims'); return;
+      }
+
+      if (action === 'copy-whatsapp') {
+        const message = decodeURIComponent(control.dataset.message || '');
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(message);
+        } else {
+          const field = document.createElement('textarea');
+          field.value = message;
+          field.style.position = 'fixed';
+          field.style.opacity = '0';
+          document.body.appendChild(field);
+          field.select();
+          const copied = document.execCommand('copy');
+          field.remove();
+          if (!copied) throw new Error('Ujumbe haujanakiliwa. Jaribu tena.');
+        }
+        toast('Ujumbe umenakiliwa. Unaweza kuupaste WhatsApp.');
+        return;
+      }
+      if (action === 'open-whatsapp') {
+        const url = control.dataset.url || '';
+        if (!url.startsWith('https://wa.me/?text=')) throw new Error('WhatsApp link si sahihi.');
+        window.open(url, '_blank', 'noopener,noreferrer');
+        return;
       }
       if (action === 'report-detail') { await showReportDetail(control.dataset.report); return; }
       if (action === 'edit-report') {
