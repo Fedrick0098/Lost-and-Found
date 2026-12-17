@@ -79,6 +79,30 @@ try {
   await openMobileNav(mobile, 'create');
   await mobile.getByRole('heading', { name: 'Ripoti kitu' }).waitFor();
   check('Student navigation opens the report form', true);
+
+  check('Lost report form requires a private ownership clue and hides found-item custody',
+    await mobile.locator('#ownership-clue').isVisible() &&
+    await mobile.locator('#ownership-clue').isRequired() &&
+    !(await mobile.locator('#custody-field').isVisible()));
+  await mobile.locator('#report-type').selectOption('found');
+  check('Found report form requires custody details and hides lost-item ownership clues',
+    await mobile.locator('#custody-location').isVisible() &&
+    await mobile.locator('#custody-location').isRequired() &&
+    !(await mobile.locator('#ownership-field').isVisible()));
+  await mobile.locator('#report-type').selectOption('lost');
+
+  const browserReportName = 'Mobile E2E Lost Item ' + Date.now();
+  await mobile.locator('#category-id').selectOption({ index: 1 });
+  await mobile.locator('#item-name').fill(browserReportName);
+  await mobile.locator('#description').fill('Black scientific calculator with a unique scratch on the upper cover.');
+  await mobile.locator('#location').fill('RUCU Main Library');
+  await mobile.locator('#ownership-clue').fill('A small handwritten mark beneath the battery cover.');
+  await mobile.locator('#report-form button[type="submit"]').click();
+  await mobile.getByRole('heading', { name: 'Ripoti zangu' }).waitFor({ timeout: 15000 });
+  await mobile.locator('.data-card').filter({ has: mobile.getByRole('heading', { name: browserReportName }) }).waitFor({ state: 'visible', timeout: 15000 });
+  check('Student can submit a lost report successfully through the mobile browser UI',
+    await mobile.locator('.data-card').filter({ has: mobile.getByRole('heading', { name: browserReportName }) }).isVisible());
+
   const dashboardOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   check('Student dashboard fits a 390px mobile viewport without horizontal overflow', !dashboardOverflow);
 
