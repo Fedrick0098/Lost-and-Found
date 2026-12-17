@@ -11,46 +11,71 @@ final class ReportAttachmentController
 {
     private const MAX_SIZE = 5242880;
     private const MAX_ATTACHMENTS_PER_REPORT = 3;
+    private const MAX_IMAGE_DIMENSION = 8000;
+    private const MAX_IMAGE_PIXELS = 40000000;
 
     public static function upload(PDO $pdo, int $reportId, array $user): void
     {
-        $check = $pdo->prepare('SELECT user_id FROM reports WHERE id = :id LIMIT 1');
+        // Lock the report row so simultaneous uploads cannot exceed the three-image limit.
+        $pdo->beginTransaction();
+        $check = $pdo->prepare(
+            'SELECT user_id, status FROM reports WHERE id = :id LIMIT 1 FOR UPDATE'
+        );
         $check->execute(['id' => $reportId]);
-        $ownerId = $check->fetchColumn();
-        if ($ownerId === false || (int) $ownerId !== (int) $user['id']) {
+        $report = $check->fetch(PDO::FETCH_ASSOC);
+
+        if (!$report || (int) $report['user_id'] !== (int) $user['id']) {
+            $pdo->rollBack();
             JsonResponse::send(['success' => false, 'message' => 'Ripoti haipo au huna ruhusa ya kuibadilisha.'], 404);
+        }
+
+        if (in_array($report['status'], ['returned', 'rejected', 'archived'], true)) {
+            $pdo->rollBack();
+            JsonResponse::send(['success' => false, 'message' => 'Ripoti iliyofungwa haiwezi kupokea picha mpya.'], 409);
         }
 
         $count = $pdo->prepare('SELECT COUNT(*) FROM report_attachments WHERE report_id = :report_id');
         $count->execute(['report_id' => $reportId]);
         if ((int) $count->fetchColumn() >= self::MAX_ATTACHMENTS_PER_REPORT) {
+            $pdo->rollBack();
             JsonResponse::send(['success' => false, 'message' => 'Ripoti inaweza kuwa na picha zisizozidi 3.'], 422);
         }
 
         $file = $_FILES['image'] ?? null;
         if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $pdo->rollBack();
             JsonResponse::send(['success' => false, 'message' => 'Chagua picha halali isiyozidi MB 5.'], 422);
         }
         $tmp = $file['tmp_name'] ?? '';
         $size = (int) ($file['size'] ?? 0);
         if (!is_string($tmp) || !is_uploaded_file($tmp) || $size < 1 || $size > self::MAX_SIZE) {
+            $pdo->rollBack();
             JsonResponse::send(['success' => false, 'message' => 'Picha lazima iwe halali na isizidi MB 5.'], 422);
         }
 
         $image = @getimagesize($tmp);
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
         $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-        if ($image === false || !is_string($mime) || !isset($types[$mime]) || ($image['mime'] ?? null) !== $mime) {
-            JsonResponse::send(['success' => false, 'message' => 'Tumia picha ya JPG, PNG au WEBP pekee.'], 422);
+        $width = is_array($image) ? (int) ($image[0] ?? 0) : 0;
+        $height = is_array($image) ? (int) ($image[1] ?? 0) : 0;
+        if ($image === false || !is_string($mime) || !isset($types[$mime])
+            || ($image['mime'] ?? null) !== $mime
+            || $width < 1 || $height < 1
+            || $width > self::MAX_IMAGE_DIMENSION || $height > self::MAX_IMAGE_DIMENSION
+            || $width * $height > self::MAX_IMAGE_PIXELS) {
+            $pdo->rollBack();
+            JsonResponse::send(['success' => false, 'message' => 'Tumia JPG, PNG au WEBP yenye vipimo vinavyokubalika.'], 422);
         }
 
         $directory = dirname(__DIR__, 2) . '/storage/report-attachments';
         if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+            $pdo->rollBack();
             JsonResponse::send(['success' => false, 'message' => 'Sehemu ya kuhifadhi picha haipatikani.'], 503);
         }
         $filename = bin2hex(random_bytes(24)) . '.' . $types[$mime];
         $absolute = $directory . '/' . $filename;
         if (!move_uploaded_file($tmp, $absolute)) {
+            $pdo->rollBack();
             JsonResponse::send(['success' => false, 'message' => 'Imeshindikana kuhifadhi picha.'], 500);
         }
         @chmod($absolute, 0600);
@@ -69,13 +94,22 @@ final class ReportAttachmentController
                 'mime_type' => $mime,
                 'file_size' => $size,
             ]);
+            $attachmentId = (int) $pdo->lastInsertId();
+            $pdo->commit();
         } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             @unlink($absolute);
             error_log('Attachment metadata insert failed: ' . $exception->getMessage());
             JsonResponse::send(['success' => false, 'message' => 'Taarifa za picha hazijahifadhiwa.'], 500);
         }
 
-        JsonResponse::send(['success' => true, 'message' => 'Picha imeambatanishwa.', 'data' => ['id' => (int) $pdo->lastInsertId()]], 201);
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Picha imeambatanishwa.',
+            'data' => ['id' => $attachmentId],
+        ], 201);
     }
 
     public static function show(PDO $pdo, int $reportId, int $attachmentId, array $user): void
