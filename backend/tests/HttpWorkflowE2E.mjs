@@ -173,6 +173,56 @@ const studentCourseCreation = await lostStudent.request('POST', '/api/courses', 
 });
 check('Student cannot create courses', () => assert.equal(studentCourseCreation.status, 403));
 
+
+const groupName = `HTTP E2E Privacy Group ${Date.now()}`;
+const groupCreation = await admin.request('POST', '/api/admin/groups', {
+  name: groupName,
+  description: 'Temporary group for membership and privacy E2E checks.',
+});
+check('Admin can create a university-wide internal group', () => {
+  assert.equal(groupCreation.status, 201, JSON.stringify(groupCreation.payload));
+  assert.ok(groupCreation.payload?.data?.group_id > 0);
+});
+const groupId = groupCreation.payload.data.group_id;
+
+const adminGroups = await admin.request('GET', '/api/admin/groups');
+const createdGroup = adminGroups.payload?.data?.groups?.find(item => item.id === groupId);
+check('Admin can see the newly created internal group', () => {
+  assert.equal(adminGroups.status, 200);
+  assert.equal(createdGroup?.name, groupName);
+});
+
+const lostStudentGroups = await lostStudent.request('GET', '/api/groups');
+check('Active Student is automatically enrolled in a university-wide group', () => {
+  assert.equal(lostStudentGroups.status, 200);
+  assert.ok(lostStudentGroups.payload?.data?.groups?.some(item => item.id === groupId));
+});
+
+const groupMembers = await admin.request('GET', `/api/admin/groups/${groupId}/members`);
+check('Admin can inspect group membership', () => {
+  assert.equal(groupMembers.status, 200);
+  assert.ok(groupMembers.payload?.data?.members?.some(item => item.id === lostUser.id));
+});
+
+const removedFromGroup = await admin.request('DELETE', `/api/admin/groups/${groupId}/members/${lostUser.id}`);
+check('Admin can remove a Student from an internal group', () => assert.equal(removedFromGroup.status, 200));
+
+const deniedGroupFeed = await lostStudent.request('GET', `/api/groups/${groupId}/reports`);
+check('Student cannot read a group feed after membership is removed', () => assert.equal(deniedGroupFeed.status, 403));
+
+const readdedToGroup = await admin.request('POST', `/api/admin/groups/${groupId}/members`, { user_id: lostUser.id });
+check('Admin can manually re-add a Student to a group', () => assert.equal(readdedToGroup.status, 200));
+
+const allowedGroupFeed = await lostStudent.request('GET', `/api/groups/${groupId}/reports`);
+check('Group member can read the public-safe group feed', () => {
+  assert.equal(allowedGroupFeed.status, 200, JSON.stringify(allowedGroupFeed.payload));
+  assert.ok(allowedGroupFeed.payload?.data?.reports?.some(item => item.id === lostReportId));
+  assert.equal(JSON.stringify(allowedGroupFeed.payload).includes(lostPayload.ownership_clue), false);
+});
+
+const groupRemoved = await admin.request('DELETE', `/api/admin/groups/${groupId}`);
+check('Admin can delete the temporary group without deleting central reports', () => assert.equal(groupRemoved.status, 200));
+
 const studentMatchingSettings = await lostStudent.request('GET', '/api/admin/settings/matching');
 check('Student cannot read Admin-only Matching Engine settings', () => assert.equal(studentMatchingSettings.status, 403));
 
