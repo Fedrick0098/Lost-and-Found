@@ -456,7 +456,8 @@
           '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(user.full_name) +
           '</h3><div class="data-meta">' + escapeHtml(user.email) + ' · ' + escapeHtml(user.created_at) +
           '</div></div>' + pill(user.account_status) + '</div><div class="d-flex flex-wrap gap-2 mt-3">' +
-          '<button class="btn btn-sm btn-success" data-action="approve-user" data-user="' + escapeHtml(user.id) + '">Idhinisha</button></div></article>'
+          '<button class="btn btn-sm btn-success" data-action="approve-user" data-role="student" data-user="' + escapeHtml(user.id) + '">Idhinisha kama student</button>' +
+          '<button class="btn btn-sm btn-outline-success" data-action="approve-user" data-role="officer" data-user="' + escapeHtml(user.id) + '">Idhinisha kama Officer</button></div></article>'
         ).join('') : emptyState('♙', 'Hakuna akaunti zinazosubiri', 'Usajili mpya utaonekana hapa.'));
       return;
     }
@@ -593,7 +594,11 @@
       if (action === 'approve-user') {
         const id = control.dataset.user;
         await api('/api/admin/users/' + encodeURIComponent(id) + '/status', { method: 'PATCH', body: { account_status: 'active' } });
-        toast('Akaunti imeidhinishwa.'); loadTab('pending'); return;
+        if (control.dataset.role === 'officer') {
+          await api('/api/admin/users/' + encodeURIComponent(id) + '/role', { method: 'PATCH', body: { role: 'officer' } });
+        }
+        toast(control.dataset.role === 'officer' ? 'Akaunti imeidhinishwa na kupewa role ya Officer.' : 'Akaunti imeidhinishwa.');
+        loadTab('pending'); return;
       }
     } catch (error) {
       toast(error.message, 'error');
