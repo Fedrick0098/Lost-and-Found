@@ -663,9 +663,12 @@
     if (form.id === 'report-form') {
       event.preventDefault();
       const formData = new FormData(form);
-      const image = formData.get('image');
+      const images = formData.getAll('image').filter((file) => file instanceof File && file.size > 0);
       const body = Object.fromEntries(formData.entries());
       delete body.image;
+      if (images.length > 3) { toast('Unaweza kuambatanisha picha zisizozidi 3.', 'error'); return; }
+      const invalidImage = images.find((file) => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024);
+      if (invalidImage) { toast('Kila picha iwe JPG, PNG au WEBP na isizidi MB 5.', 'error'); return; }
       body.category_id = Number(body.category_id);
       body.colour ||= null; body.brand_model ||= null; body.distinctive_features ||= null;
       body.approximate_time ||= null; body.ownership_clue ||= null; body.custody_location ||= null;
@@ -673,12 +676,17 @@
       button.disabled = true; button.textContent = 'Inahifadhi...';
       try {
         const data = await api('/api/reports', { method: 'POST', body });
-        if (image instanceof File && image.size > 0) {
-          try {
-            await uploadReportImage(data.id, image);
-            toast('Ripoti na picha vimepokelewa. Reference: ' + data.reference_code);
-          } catch (uploadError) {
-            toast('Ripoti imehifadhiwa (' + data.reference_code + '), lakini picha haikupakiwa: ' + uploadError.message, 'error');
+        if (images.length) {
+          const failures = [];
+          for (const image of images) {
+            try { await uploadReportImage(data.id, image); }
+            catch (uploadError) { failures.push(image.name + ': ' + uploadError.message); }
+          }
+          if (failures.length) {
+            toast('Ripoti imehifadhiwa (' + data.reference_code + '). Picha ' +
+              (images.length - failures.length) + '/' + images.length + ' zimepakiwa. ' + failures.join(' | '), 'error');
+          } else {
+            toast('Ripoti na picha ' + images.length + ' zimepokelewa. Reference: ' + data.reference_code);
           }
         } else {
           toast('Ripoti imepokelewa. Reference: ' + data.reference_code);
@@ -711,7 +719,16 @@
       if (action === 'auth-mode') { renderAuth(control.dataset.mode); return; }
       if (action === 'landing-auth') { renderAuth(control.dataset.mode); return; }
       if (action === 'set-theme') { setTheme(control.dataset.themeChoice); return; }
-      if (action === 'navigate') { loadTab(control.dataset.tab); return; }
+      if (action === 'navigate') {
+        document.querySelector('.sidebar')?.classList.remove('nav-open');
+        document.querySelector('[data-action="toggle-nav"]')?.setAttribute('aria-expanded', 'false');
+        loadTab(control.dataset.tab); return;
+      }
+      if (action === 'toggle-nav') {
+        const sidebar = document.querySelector('.sidebar');
+        const open = sidebar?.classList.toggle('nav-open') || false;
+        control.setAttribute('aria-expanded', String(open)); return;
+      }
       if (action === 'reload-tab') { loadTab(state.tab); return; }
       if (action === 'logout') {
         await api('/api/auth/logout', { method: 'POST', body: {} });
@@ -786,8 +803,21 @@
 
   app.addEventListener('click', handleClick);
   app.addEventListener('submit', handleSubmit);
+  app.addEventListener('input', (event) => {
+    const key = event.target.dataset.filterSearch;
+    if (key) applyListFilters(key);
+  });
   app.addEventListener('change', (event) => {
     if (event.target.id === 'report-type') updateReportTypeFields();
+    const key = event.target.dataset.filterStatus || event.target.dataset.filterType;
+    if (key) applyListFilters(key);
+    if (event.target.id === 'report-image') {
+      const files = [...event.target.files];
+      const feedback = document.getElementById('report-image-feedback');
+      if (feedback) feedback.textContent = files.length > 3
+        ? 'Umechagua picha zaidi ya 3. Tafadhali chagua zisizozidi 3.'
+        : files.length + ' picha zimechaguliwa.';
+    }
   });
   boot();
 })();
