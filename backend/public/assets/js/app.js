@@ -6,7 +6,7 @@
   const state = { user: null, csrf: null, tab: 'overview', cache: {} };
   const savedTheme = ['light', 'dark', 'campus'].includes(localStorage.getItem('rucu-theme')) ? localStorage.getItem('rucu-theme') : 'light';
   document.body.dataset.theme = savedTheme;
-  const roleNames = { student: 'Mwanafunzi / Mwanachuo', officer: 'Afisa wa Lost & Found', admin: 'Msimamizi wa Mfumo' };
+  const roleNames = { student: 'Mwanafunzi / Mwanachuo', officer: 'Msimamizi wa Mfumo', admin: 'Msimamizi wa Mfumo' };
   const statusNames = {
     submitted: 'Imepokelewa', under_review: 'Inakaguliwa', possible_match: 'Ina match',
     claim_pending: 'Claim inakaguliwa', verification_required: 'Uhakiki unahitajika',
@@ -215,7 +215,7 @@
             </div>
           </section>
           <section class="landing-section">
-            <div class="landing-section-head"><div class="landing-eyebrow">Jinsi inavyofanya kazi</div><h2>Kurudisha kilichopotea, hatua kwa hatua.</h2><p class="text-secondary">Mfumo unaunganisha ripoti, mapendekezo ya vitu vinavyofanana na uhakiki wa Officer katika sehemu moja.</p></div>
+            <div class="landing-section-head"><div class="landing-eyebrow">Jinsi inavyofanya kazi</div><h2>Kurudisha kilichopotea, hatua kwa hatua.</h2><p class="text-secondary">Mfumo unaunganisha ripoti, mapendekezo ya vitu vinavyofanana na uhakiki wa Msimamizi katika sehemu moja.</p></div>
             <div class="row g-3">
               <div class="col-md-4"><article class="landing-feature"><div class="landing-feature-icon">＋</div><h3>1. Toa taarifa</h3><p>Ripoti kitu ulichopoteza au ulichokipata kwa maelezo yanayosaidia kukitambua.</p></article></div>
               <div class="col-md-4"><article class="landing-feature"><div class="landing-feature-icon">⌕</div><h3>2. Pata ulinganifu</h3><p>Angalia mapendekezo ya vitu vinavyoweza kufanana na taarifa yako.</p></article></div>
@@ -424,7 +424,7 @@
       escapeHtml(Math.round(Number(match.score))) + '%</div></div><div class="data-description">' +
       escapeHtml(match.found_description) + '</div>' + reportAttachmentMarkup({ id: match.found_report_id, attachments: match.found_attachments }) + '<div class="data-meta">Rangi: ' +
       escapeHtml(match.found_colour || 'Haijatajwa') + ' · Mahali: ' + escapeHtml(match.found_location) +
-      ' · Hifadhi: ' + escapeHtml(match.custody_location || 'Wasiliana na Officer') + '</div>' +
+      ' · Hifadhi: ' + escapeHtml(match.custody_location || 'Wasiliana na Msimamizi') + '</div>' +
       '<div class="reason-list">' + reasons.map((reason) => '<span class="reason-chip">' +
         escapeHtml(typeof reason === 'string' ? reason : (reason.label || reason.reason || 'Kigezo kinafanana')) +
         '</span>').join('') + '</div><div class="d-flex justify-content-end mt-3"><button class="btn btn-sm btn-success" data-action="open-claim" data-match="' +
@@ -438,7 +438,7 @@
       escapeHtml(claim.match_score) + '%</div></div>' + pill(claim.status) + '</div>' +
       (claim.decision_reason ? '<div class="data-description">' + escapeHtml(claim.decision_reason) + '</div>' : '') +
       (claim.status === 'more_information_required' ? '<div class="mt-3"><label class="form-label" for="claim-response-' +
-        escapeHtml(claim.id) + '">Jibu ombi la Officer</label><textarea class="form-control mb-2" id="claim-response-' +
+        escapeHtml(claim.id) + '">Jibu ombi la Msimamizi</label><textarea class="form-control mb-2" id="claim-response-' +
         escapeHtml(claim.id) + '" rows="2" maxlength="2000" placeholder="Andika taarifa za ziada..."></textarea><button class="btn btn-sm btn-success" data-action="claim-response" data-claim="' +
         escapeHtml(claim.id) + '">Tuma jibu</button></div>' : '') + '</article>';
   }
@@ -460,7 +460,7 @@
       '<div class="col-md-6"><label class="form-label" for="approx-time">Muda (hiari)</label><input class="form-control" type="time" id="approx-time" name="approximate_time"></div>' +
       '<div class="col-12"><label class="form-label" for="distinctive">Alama za kipekee (hiari)</label><textarea class="form-control" id="distinctive" name="distinctive_features" rows="2" maxlength="2000"></textarea></div>' +
       '<div class="col-12"><label class="form-label" for="report-image">Picha za kitu (hiari)</label><input class="form-control" type="file" id="report-image" name="image" accept="image/jpeg,image/png,image/webp" multiple><div class="form-text">Unaweza kuchagua picha hadi 3. JPG, PNG au WEBP; kila picha isizidi MB 5. Epuka kuweka siri ya umiliki kwenye picha inayoonekana kwa wengine.</div><div id="report-image-feedback" class="form-text" aria-live="polite"></div></div>' +
-      '<div class="col-12" id="ownership-field"><div class="secret-panel"><label class="form-label" for="ownership-clue">Siri ya kuthibitisha umiliki</label><textarea class="form-control" id="ownership-clue" name="ownership_clue" rows="2" maxlength="2000" placeholder="Mfano: alama ya ndani, sticker iliyofichika au kitu kilichomo ndani."></textarea><div class="small mt-2">Hii haitatangazwa kwenye ripoti. Officer pekee ndiye atakayeiona wakati wa uhakiki.</div></div></div>' +
+      '<div class="col-12" id="ownership-field"><div class="secret-panel"><label class="form-label" for="ownership-clue">Siri ya kuthibitisha umiliki</label><textarea class="form-control" id="ownership-clue" name="ownership_clue" rows="2" maxlength="2000" placeholder="Mfano: alama ya ndani, sticker iliyofichika au kitu kilichomo ndani."></textarea><div class="small mt-2">Hii haitatangazwa kwenye ripoti. Msimamizi pekee ndiye atakayeiona wakati wa uhakiki.</div></div></div>' +
       '<div class="col-12 d-none" id="custody-field"><label class="form-label" for="custody-location">Kitu kimehifadhiwa wapi?</label><input class="form-control" id="custody-location" name="custody_location" maxlength="180" placeholder="Mfano: Ofisi ya Lost & Found"></div>' +
       '<div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" data-action="navigate" data-tab="reports">Ghairi</button><button type="submit" class="btn btn-success">' + (reportToEdit ? 'Hifadhi mabadiliko' : 'Tuma ripoti') + '</button></div></div></form>';
     const now = new Date();
@@ -588,7 +588,7 @@
       detail('Mahali', report.location) + detail('Mahali pa kuhifadhi', report.custody_location) +
       '</div><hr><div class="detail-field"><small>Maelezo</small><p>' + escapeHtml(report.description) + '</p></div>' + reportAttachmentMarkup(report) +
       '<div class="detail-field"><small>Alama za kipekee</small><p>' + escapeHtml(report.distinctive_features || '—') + '</p></div>' +
-      (report.ownership_clue ? '<div class="secret-panel mt-3"><strong>🔒 Siri ya umiliki — Officer pekee</strong><p class="mb-0 mt-2">' + escapeHtml(report.ownership_clue) + '</p></div>' : '') +
+      (report.ownership_clue ? '<div class="secret-panel mt-3"><strong>🔒 Siri ya umiliki — Msimamizi pekee</strong><p class="mb-0 mt-2">' + escapeHtml(report.ownership_clue) + '</p></div>' : '') +
       (options ? '<form id="report-status-form" class="border-top mt-4 pt-3"><input type="hidden" name="report_id" value="' + escapeHtml(report.id) + '"><label class="form-label" for="next-status">Badilisha hatua ya ukaguzi</label><div class="row g-2"><div class="col-md-5"><select class="form-select" id="next-status" name="status" required>' + options + '</select></div><div class="col-md-5"><input class="form-control" name="note" maxlength="1000" placeholder="Maelezo (hiari)"></div><div class="col-md-2"><button class="btn btn-success w-100">Hifadhi</button></div></div></form>' : '') + '</div>';
   }
 
@@ -866,7 +866,7 @@
         const id = control.dataset.claim;
         const message = document.getElementById('claim-response-' + id)?.value || '';
         await api('/api/claims/' + encodeURIComponent(id) + '/response', { method: 'PATCH', body: { message } });
-        toast('Jibu lako limetumwa kwa Officer.'); loadTab('claims'); return;
+        toast('Jibu lako limetumwa kwa Msimamizi.'); loadTab('claims'); return;
       }
       if (action === 'report-detail') { await showReportDetail(control.dataset.report); return; }
       if (action === 'edit-report') {
