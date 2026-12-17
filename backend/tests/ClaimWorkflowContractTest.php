@@ -36,10 +36,17 @@ $authGuard = $read('src/Security/AuthGuard.php');
 $legacyRoleAllowlist = <<<'SOURCE'
 ['student', 'officer', 'admin']
 SOURCE;
+$legacyOfficerCheck = <<<'SOURCE'
+if ($user['role'] === 'officer')
+SOURCE;
+$legacyOfficerNormalization = <<<'SOURCE'
+$user['role'] = 'admin';
+SOURCE;
+
 expectContract(
     !str_contains($routes, $legacyRoleAllowlist)
-        && str_contains($authGuard, "if ($user['role'] === 'officer')")
-        && str_contains($authGuard, "$user['role'] = 'admin'"),
+        && str_contains($authGuard, $legacyOfficerCheck)
+        && str_contains($authGuard, $legacyOfficerNormalization),
     'Routes must use only Student/Admin role allowlists while AuthGuard normalizes legacy Officer accounts.'
 );
 
