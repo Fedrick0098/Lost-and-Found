@@ -52,20 +52,28 @@ $applyRateLimit = static function (
         $remoteAddress = 'unknown';
     }
 
-    $identity = $remoteAddress . '|' . ($userId === null ? 'anonymous' : 'user:' . $userId);
-    $result = RateLimiter::consume($pdo, $scope, $identity, $limit, $windowSeconds);
+    // Enforce both network-level and account-level buckets for signed-in actions.
+    // The IP-only bucket also protects public login and registration endpoints.
+    $results = [
+        RateLimiter::consume($pdo, $scope . '-ip', $remoteAddress, $limit, $windowSeconds),
+    ];
+    if ($userId !== null) {
+        $results[] = RateLimiter::consume($pdo, $scope . '-user', (string) $userId, $limit, $windowSeconds);
+    }
 
-    if (!$result['allowed']) {
-        header('Retry-After: ' . $result['retry_after']);
-        JsonResponse::send([
-            'success' => false,
-            'message' => 'Umetuma maombi mengi kwa muda mfupi. Tafadhali subiri kisha ujaribu tena.',
-            'data' => [
-                'retry_after' => $result['retry_after'],
-                'limit' => $limit,
-                'window_seconds' => $windowSeconds,
-            ],
-        ], 429);
+    foreach ($results as $result) {
+        if (!$result['allowed']) {
+            header('Retry-After: ' . $result['retry_after']);
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Umetuma maombi mengi kwa muda mfupi. Tafadhali subiri kisha ujaribu tena.',
+                'data' => [
+                    'retry_after' => $result['retry_after'],
+                    'limit' => $limit,
+                    'window_seconds' => $windowSeconds,
+                ],
+            ], 429);
+        }
     }
 };
 
@@ -177,11 +185,11 @@ if (isset($authRoutes[$path])) {
         $pdo = require __DIR__ . '/../config/database.php';
 
         if ($path === '/api/auth/register') {
-            $applyRateLimit($pdo, 'auth-register', 5, 3600);
+            $applyRateLimit($pdo, 'auth-register', 20, 3600);
         }
 
         if ($path === '/api/auth/login') {
-            $applyRateLimit($pdo, 'auth-login', 10, 900);
+            $applyRateLimit($pdo, 'auth-login', 30, 900);
         }
 
         if ($path === '/api/auth/register') {
