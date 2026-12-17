@@ -49,6 +49,15 @@ expect(
     'Matching scores should be symmetric regardless of report order.'
 );
 
+$sparseResult = MatchingService::score(
+    ['category_id' => 1],
+    ['category_id' => 1]
+);
+expect(
+    $sparseResult['score'] === 5.0,
+    'Missing optional attributes must not inflate the matching score.'
+);
+
 $otherCategory = $found;
 $otherCategory['category_id'] = 2;
 $rejected = MatchingService::score($lost, $otherCategory);
