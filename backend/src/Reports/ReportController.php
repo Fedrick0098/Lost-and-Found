@@ -159,6 +159,13 @@ final class ReportController
                 ]);
             }
 
+            try {
+                MatchingService::generateForReport($pdo, $reportId);
+            } catch (Throwable $matchingException) {
+                // Reporting must remain available even if matching is temporarily unavailable.
+                error_log('Automatic matching failed for report ' . $reportId . ': ' . $matchingException->getMessage());
+            }
+
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
