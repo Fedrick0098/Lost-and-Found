@@ -273,6 +273,29 @@ if ($reportCategoriesRoute || $myReportsRoute || $createReportRoute) {
 
 
 
+
+$updateReportMatch = preg_match('#^/api/reports/([1-9][0-9]*)$#', $path, $updateReportMatches) === 1;
+
+if ($updateReportMatch) {
+    if ($method !== 'PATCH') {
+        header('Allow: PATCH');
+        JsonResponse::send(['success' => false, 'message' => 'Method not allowed.'], 405);
+    }
+    if (!SessionManager::verifyCsrf()) {
+        JsonResponse::send(['success' => false, 'message' => 'CSRF token haipo au si sahihi.'], 419);
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $user = AuthGuard::requireRole($pdo, ['student']);
+        ReportController::update($pdo, (int) $updateReportMatches[1], Request::json(), $user);
+    } catch (Throwable $exception) {
+        error_log('Report update request failed: ' . $exception->getMessage());
+        JsonResponse::send(['success' => false, 'message' => 'Huduma ya kusasisha ripoti haipatikani.'], 503);
+    }
+}
+
 $reportAttachmentUpload = preg_match('#^/api/reports/([1-9][0-9]*)/attachments$#', $path, $uploadAttachmentMatches) === 1;
 $reportAttachmentView = preg_match('#^/api/reports/([1-9][0-9]*)/attachments/([1-9][0-9]*)$#', $path, $viewAttachmentMatches) === 1;
 
