@@ -9,9 +9,6 @@ use Throwable;
 
 final class MatchingService
 {
-    private const MINIMUM_SCORE = 30.0;
-    private const CANDIDATE_WINDOW_DAYS = 90;
-    private const CANDIDATE_LIMIT = 200;
 
     /**
      * Generate suggestions for a newly submitted report.
@@ -34,10 +31,11 @@ final class MatchingService
             return 0;
         }
 
+        $settings = MatchingSettings::load($pdo);
         $oppositeType = $source['report_type'] === 'lost' ? 'found' : 'lost';
         $date = new DateTimeImmutable($source['incident_date']);
-        $dateFrom = $date->modify('-' . self::CANDIDATE_WINDOW_DAYS . ' days')->format('Y-m-d');
-        $dateTo = $date->modify('+' . self::CANDIDATE_WINDOW_DAYS . ' days')->format('Y-m-d');
+        $dateFrom = $date->modify('-' . $settings['candidate_window_days'] . ' days')->format('Y-m-d');
+        $dateTo = $date->modify('+' . $settings['candidate_window_days'] . ' days')->format('Y-m-d');
 
         // Cross-group matching is intentional: search the central reports table without group/course filters.
         $candidateStatement = $pdo->prepare(
@@ -52,7 +50,7 @@ final class MatchingService
                    'rejected', 'archived', 'approved_for_handover', 'returned'
                )
              ORDER BY incident_date DESC
-             LIMIT " . self::CANDIDATE_LIMIT
+             LIMIT " . $settings['candidate_limit'] . "
         );
         $candidateStatement->execute([
             'report_type' => $oppositeType,
@@ -72,9 +70,9 @@ final class MatchingService
         $saved = 0;
 
         foreach ($candidateStatement->fetchAll(PDO::FETCH_ASSOC) as $candidate) {
-            $result = self::score($source, $candidate);
+            $result = self::score($source, $candidate, $settings);
 
-            if ($result['score'] < self::MINIMUM_SCORE) {
+            if ($result['score'] < $settings['minimum_score']) {
                 continue;
             }
 
@@ -148,21 +146,25 @@ final class MatchingService
      * @param array<string, mixed> $second
      * @return array{score: float, reasons: list<string>}
      */
-    public static function score(array $first, array $second): array
+    public static function score(array $first, array $second, ?array $settings = null): array
     {
+        $settings = $settings === null
+            ? MatchingSettings::defaults()
+            : MatchingSettings::validate($settings);
+        $weights = $settings['weights'];
         if ((int) ($first['category_id'] ?? 0) !== (int) ($second['category_id'] ?? 0)) {
             return ['score' => 0.0, 'reasons' => []];
         }
 
-        $score = 5.0;
+        $score = $weights['category_base'];
         $reasons = ['Aina ya kitu inafanana.'];
 
-        self::addTextScore($score, $reasons, $first, $second, 'item_name', 20.0, 'Majina ya kitu yanafanana.');
-        self::addTextScore($score, $reasons, $first, $second, 'brand_model', 15.0, 'Brand au model inafanana.');
-        self::addTextScore($score, $reasons, $first, $second, 'colour', 10.0, 'Rangi inafanana.');
-        self::addTextScore($score, $reasons, $first, $second, 'distinctive_features', 15.0, 'Sifa zinazoonekana zinafanana.');
-        self::addTextScore($score, $reasons, $first, $second, 'description', 10.0, 'Maelezo ya vitu yanafanana.');
-        self::addTextScore($score, $reasons, $first, $second, 'location', 10.0, 'Eneo lililotajwa linafanana.');
+        self::addTextScore($score, $reasons, $first, $second, 'item_name', $weights['item_name'], 'Majina ya kitu yanafanana.');
+        self::addTextScore($score, $reasons, $first, $second, 'brand_model', $weights['brand_model'], 'Brand au model inafanana.');
+        self::addTextScore($score, $reasons, $first, $second, 'colour', $weights['colour'], 'Rangi inafanana.');
+        self::addTextScore($score, $reasons, $first, $second, 'distinctive_features', $weights['distinctive_features'], 'Sifa zinazoonekana zinafanana.');
+        self::addTextScore($score, $reasons, $first, $second, 'description', $weights['description'], 'Maelezo ya vitu yanafanana.');
+        self::addTextScore($score, $reasons, $first, $second, 'location', $weights['location'], 'Eneo lililotajwa linafanana.');
 
         $daysApart = self::daysApart(
             (string) ($first['incident_date'] ?? ''),
@@ -170,7 +172,7 @@ final class MatchingService
         );
 
         if ($daysApart !== null) {
-            $score += max(0.0, 1.0 - ($daysApart / 31.0)) * 10.0;
+            $score += max(0.0, 1.0 - ($daysApart / 31.0)) * $weights['incident_date'];
 
             if ($daysApart <= 7) {
                 $reasons[] = 'Tarehe za tukio ziko karibu.';
@@ -183,7 +185,7 @@ final class MatchingService
         );
 
         if ($timeSimilarity > 0.0) {
-            $score += $timeSimilarity * 5.0;
+            $score += $timeSimilarity * $weights['approximate_time'];
 
             if ($timeSimilarity >= 0.5) {
                 $reasons[] = 'Muda uliokadiriwa unafanana.';
