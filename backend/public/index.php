@@ -503,17 +503,24 @@ if ($officerClaimsRoute || $officerClaimShow || $officerClaimDecision || $office
 
 $coursesRoute = $path === '/api/courses';
 if ($coursesRoute) {
-    if ($method !== 'GET') {
-        header('Allow: GET');
+    if (!in_array($method, ['GET', 'POST'], true)) {
+        header('Allow: GET, POST');
         JsonResponse::send(['success' => false, 'message' => 'Method not allowed.'], 405);
+    }
+    if ($method === 'POST' && !SessionManager::verifyCsrf()) {
+        JsonResponse::send(['success' => false, 'message' => 'CSRF token haipo au si sahihi.'], 419);
     }
     try {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
-        CommunicationController::courses($pdo);
+        if ($method === 'GET') {
+            CommunicationController::courses($pdo);
+        }
+        AuthGuard::requireRole($pdo, ['admin']);
+        CommunicationController::createCourse($pdo, Request::json());
     } catch (Throwable $exception) {
-        error_log('Course list request failed: ' . $exception->getMessage());
-        JsonResponse::send(['success' => false, 'message' => 'Orodha ya course haipatikani.'], 503);
+        error_log('Course request failed: ' . $exception->getMessage());
+        JsonResponse::send(['success' => false, 'message' => 'Huduma ya course haipatikani.'], 503);
     }
 }
 
