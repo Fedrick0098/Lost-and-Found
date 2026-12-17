@@ -1,0 +1,217 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const baseUrl = process.env.E2E_BASE_URL || 'http://127.0.0.1:8080';
+const fixturePath = process.argv[2];
+assert.ok(fixturePath, 'Fixture JSON path is required.');
+const fixture = JSON.parse(await readFile(fixturePath, 'utf8'));
+const checks = [];
+
+class ApiSession {
+  constructor(label) {
+    this.label = label;
+    this.cookies = new Map();
+    this.csrf = '';
+  }
+
+  async request(method, path, body = undefined, options = {}) {
+    const headers = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (this.cookies.size) headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+    if (options.csrf !== false && this.csrf && method !== 'GET') headers['X-CSRF-Token'] = this.csrf;
+    const response = await fetch(new URL(path, baseUrl), {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: 'manual',
+    });
+    for (const cookie of response.headers.getSetCookie?.() ?? []) {
+      const first = cookie.split(';', 1)[0];
+      const separator = first.indexOf('=');
+      if (separator > 0) this.cookies.set(first.slice(0, separator), first.slice(separator + 1));
+    }
+    const raw = await response.text();
+    let payload = {};
+    try { payload = raw ? JSON.parse(raw) : {}; } catch { /* retain empty payload for useful assertion */ }
+    return { status: response.status, payload, headers: response.headers };
+  }
+
+  async initializeCsrf() {
+    const result = await this.request('GET', '/api/auth/csrf');
+    assert.equal(result.status, 200, `${this.label}: CSRF endpoint should be reachable`);
+    this.csrf = result.payload?.data?.csrf_token ?? '';
+    assert.ok(this.csrf, `${this.label}: CSRF token should be issued`);
+  }
+
+  async login(credentials) {
+    await this.initializeCsrf();
+    const result = await this.request('POST', '/api/auth/login', credentials);
+    assert.equal(result.status, 200, `${this.label}: login failed: ${JSON.stringify(result.payload)}`);
+    assert.equal(result.payload?.success, true);
+    this.csrf = result.payload?.data?.csrf_token ?? '';
+    assert.ok(this.csrf, `${this.label}: login should rotate CSRF token`);
+    return result.payload.data.user;
+  }
+}
+
+function check(name, fn) {
+  fn();
+  checks.push(name);
+  process.stdout.write(`PASS ${name}\n`);
+}
+
+const anonymous = new ApiSession('anonymous');
+const anonymousAdmin = await anonymous.request('GET', '/api/admin/groups');
+check('unauthenticated Admin endpoint is rejected', () => assert.equal(anonymousAdmin.status, 401));
+
+const registration = new ApiSession('registration');
+await registration.initializeCsrf();
+const registeredEmail = `new-student-${Date.now()}@http-e2e.test`;
+const registered = await registration.request('POST', '/api/auth/register', {
+  full_name: 'HTTP E2E New Student',
+  email: registeredEmail,
+  password: 'Student-Registration-2026!',
+});
+check('public registration creates a pending Student account', () => {
+  assert.equal(registered.status, 201);
+  assert.equal(registered.payload?.data?.account_status, 'pending');
+});
+const pendingLogin = await registration.request('POST', '/api/auth/login', {
+  email: registeredEmail,
+  password: 'Student-Registration-2026!',
+});
+check('pending Student cannot sign in before Admin approval', () => assert.equal(pendingLogin.status, 403));
+
+const lostStudent = new ApiSession('lost-student');
+const lostUser = await lostStudent.login(fixture.lost);
+check('Student login returns the Student role', () => assert.equal(lostUser.role, 'student'));
+
+const studentAdminRoute = await lostStudent.request('GET', '/api/admin/groups');
+check('Student is forbidden from Admin-only endpoints', () => assert.equal(studentAdminRoute.status, 403));
+
+const lostPayload = {
+  report_type: 'lost',
+  category_id: fixture.category_id,
+  item_name: 'Scientific calculator',
+  description: 'Black scientific calculator with cracked upper-right corner and a faded RUCU sticker.',
+  colour: 'Black',
+  brand_model: 'Casio fx-991',
+  distinctive_features: 'Cracked upper-right corner; faded RUCU sticker beneath the cover.',
+  incident_date: new Date().toISOString().slice(0, 10),
+  approximate_time: '10:15',
+  location: 'RUCU Hall E',
+  ownership_clue: 'A small handwritten mark under the battery cover.',
+};
+const lostReport = await lostStudent.request('POST', '/api/reports', lostPayload);
+assert.equal(lostReport.status, 201, `Lost report failed: ${JSON.stringify(lostReport.payload)}`);
+const lostReportId = lostReport.payload.data.id;
+check('Student can submit a lost report with a private ownership clue', () => {
+  assert.ok(lostReportId > 0);
+  assert.equal(lostReport.payload.data.report_type, 'lost');
+  assert.equal(JSON.stringify(lostReport.payload).includes(lostPayload.ownership_clue), false);
+});
+
+const finder = new ApiSession('finder');
+await finder.login(fixture.finder);
+const foundReport = await finder.request('POST', '/api/reports', {
+  report_type: 'found',
+  category_id: fixture.category_id,
+  item_name: 'Scientific calculator',
+  description: 'Black scientific calculator with a cracked upper-right corner and RUCU sticker.',
+  colour: 'Black',
+  brand_model: 'Casio fx-991',
+  distinctive_features: 'Cracked upper-right corner; faded RUCU sticker beneath the cover.',
+  incident_date: lostPayload.incident_date,
+  approximate_time: '10:20',
+  location: 'RUCU Hall E',
+  custody_location: 'Lost-and-Found Office, RUCU',
+});
+assert.equal(foundReport.status, 201, `Found report failed: ${JSON.stringify(foundReport.payload)}`);
+check('Finder can submit a found report', () => assert.equal(foundReport.payload.data.report_type, 'found'));
+
+const studentMatches = await lostStudent.request('GET', '/api/matches/mine');
+assert.equal(studentMatches.status, 200, JSON.stringify(studentMatches.payload));
+const match = studentMatches.payload?.data?.matches?.[0];
+check('Matching Engine creates a cross-report suggestion visible to the owner', () => {
+  assert.ok(match?.id > 0);
+  assert.equal(match.review_status, 'suggested');
+  assert.equal(Object.hasOwn(match, 'custody_location'), false);
+  assert.equal(JSON.stringify(match).includes('Lost-and-Found Office'), false);
+});
+
+const prematureClaim = await lostStudent.request('POST', '/api/claims', { match_id: match.id, message: 'This is my calculator.' });
+check('Student cannot claim an unconfirmed match', () => assert.equal(prematureClaim.status, 409));
+
+const csrfFailure = await lostStudent.request('POST', '/api/claims', { match_id: match.id }, { csrf: false });
+check('State-changing API requests require a valid CSRF token', () => assert.equal(csrfFailure.status, 419));
+
+const admin = new ApiSession('admin');
+const adminUser = await admin.login(fixture.admin);
+check('Admin login returns the Admin role', () => assert.equal(adminUser.role, 'admin'));
+
+const adminMatches = await admin.request('GET', '/api/officer/matches');
+assert.equal(adminMatches.status, 200, JSON.stringify(adminMatches.payload));
+check('Admin can inspect the central match queue', () => assert.ok(adminMatches.payload?.data?.matches?.some(item => item.id === match.id)));
+
+const startReview = await admin.request('PATCH', `/api/officer/matches/${match.id}/review`, {});
+check('Admin can start match review', () => assert.equal(startReview.status, 200));
+
+const confirmMatch = await admin.request('PATCH', `/api/officer/matches/${match.id}/decision`, { decision: 'confirmed' });
+check('Admin can confirm the suggested match', () => {
+  assert.equal(confirmMatch.status, 200);
+  assert.equal(confirmMatch.payload?.data?.review_status, 'confirmed');
+});
+
+const claim = await lostStudent.request('POST', '/api/claims', { match_id: match.id, message: 'I can identify the calculator and its markings.' });
+assert.equal(claim.status, 201, JSON.stringify(claim.payload));
+const claimId = claim.payload.data.claim_id;
+check('Student can submit a claim after Admin confirmation', () => assert.equal(claim.payload.data.status, 'pending'));
+
+const adminClaimList = await admin.request('GET', '/api/officer/claims');
+check('Admin can view submitted claims', () => {
+  assert.equal(adminClaimList.status, 200);
+  assert.ok(adminClaimList.payload?.data?.claims?.some(item => item.id === claimId));
+});
+
+const moreInfo = await admin.request('PATCH', `/api/officer/claims/${claimId}/decision`, {
+  status: 'more_information_required',
+  decision_reason: 'Eleza alama ya kipekee iliyo kwenye kifaa.',
+});
+check('Admin can request additional ownership information', () => assert.equal(moreInfo.status, 200));
+
+const studentClaims = await lostStudent.request('GET', '/api/claims/mine');
+check('Student can view only their own claim records', () => {
+  assert.equal(studentClaims.status, 200);
+  assert.ok(studentClaims.payload?.data?.claims?.some(item => item.id === claimId));
+});
+
+const response = await lostStudent.request('PATCH', `/api/claims/${claimId}/response`, {
+  message: 'Kuna alama ndogo iliyoandikwa chini ya kifuniko cha betri.',
+});
+check('Student can respond to an Admin information request', () => assert.equal(response.status, 200));
+
+const approve = await admin.request('PATCH', `/api/officer/claims/${claimId}/decision`, {
+  status: 'approved',
+});
+check('Admin can approve the verified claim', () => assert.equal(approve.status, 200));
+
+const handover = await admin.request('POST', `/api/officer/claims/${claimId}/handover`, {
+  notes: 'HTTP E2E verified handover.',
+});
+check('Admin can complete handover after approval', () => assert.equal(handover.status, 200));
+
+const finalReports = await lostStudent.request('GET', '/api/reports/mine');
+check('Completed handover marks the Student lost report as returned', () => {
+  assert.equal(finalReports.status, 200);
+  const report = finalReports.payload?.data?.reports?.find(item => item.id === lostReportId);
+  assert.equal(report?.status, 'returned');
+});
+
+const finalFinderReports = await finder.request('GET', '/api/reports/mine');
+check('Completed handover marks the Finder report as returned', () => {
+  assert.equal(finalFinderReports.status, 200);
+  const report = finalFinderReports.payload?.data?.reports?.find(item => item.report_type === 'found');
+  assert.equal(report?.status, 'returned');
+});
+
+process.stdout.write(`HTTP workflow E2E passed: ${checks.length} checks.\n`);
