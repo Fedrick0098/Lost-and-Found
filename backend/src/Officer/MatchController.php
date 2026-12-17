@@ -5,6 +5,7 @@ namespace App\Officer;
 
 use App\Http\JsonResponse;
 use PDO;
+use Throwable;
 
 final class MatchController
 {
@@ -80,6 +81,99 @@ final class MatchController
             ],
         ]);
     }
+    public static function decide(PDO $pdo, int $matchId, int $adminId, array $input): void
+    {
+        $decision = $input['decision'] ?? null;
+        $reason = $input['reason'] ?? null;
+
+        if (!in_array($decision, ['confirmed', 'dismissed'], true)
+            || ($reason !== null && (!is_string($reason) || mb_strlen(trim($reason)) > 2000))
+            || ($decision === 'dismissed' && (!is_string($reason) || mb_strlen(trim($reason)) < 5))) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Chagua kuthibitisha au kukataa match; ukiikataa, eleza sababu.',
+            ], 422);
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            $lookup = $pdo->prepare(
+                "SELECT m.review_status, m.lost_report_id, m.found_report_id,
+                        lost.user_id AS lost_owner_id, lost.reference_code AS lost_reference_code,
+                        found.reference_code AS found_reference_code
+                 FROM matches m
+                 INNER JOIN reports lost ON lost.id = m.lost_report_id
+                 INNER JOIN reports found ON found.id = m.found_report_id
+                 WHERE m.id = :match_id
+                 FOR UPDATE"
+            );
+            $lookup->execute(['match_id' => $matchId]);
+            $match = $lookup->fetch(PDO::FETCH_ASSOC);
+
+            if (!$match) {
+                $pdo->rollBack();
+                JsonResponse::send(['success' => false, 'message' => 'Match haijapatikana.'], 404);
+            }
+
+            if ($match['review_status'] !== 'officer_review') {
+                $pdo->rollBack();
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Match lazima ianze kukaguliwa kabla ya uamuzi.',
+                ], 409);
+            }
+
+            $update = $pdo->prepare(
+                'UPDATE matches SET review_status = :decision WHERE id = :match_id'
+            );
+            $update->execute(['decision' => $decision, 'match_id' => $matchId]);
+
+            $title = $decision === 'confirmed'
+                ? 'Ulinganifu umethibitishwa na Msimamizi'
+                : 'Ulinganifu haujathibitishwa';
+            $message = $decision === 'confirmed'
+                ? 'Msimamizi amethibitisha kuwa taarifa ya kitu kilichopatikana inaweza kuhusiana na ripoti yako '
+                    . $match['lost_reference_code']
+                    . '. Sasa unaweza kuwasilisha claim ili umiliki uhakikiwe.'
+                : 'Baada ya ukaguzi, Msimamizi ameamua kuwa taarifa hii haiwezi kuthibitishwa kuwa inahusiana na ripoti yako '
+                    . $match['lost_reference_code'] . '. Sababu: ' . trim((string) $reason);
+
+            $notification = $pdo->prepare(
+                "INSERT INTO notifications
+                    (user_id, event_type, title, message, related_report_id)
+                 VALUES
+                    (:user_id, :event_type, :title, :message, :related_report_id)"
+            );
+            $notification->execute([
+                'user_id' => (int) $match['lost_owner_id'],
+                'event_type' => $decision === 'confirmed' ? 'match_confirmed' : 'match_dismissed',
+                'title' => $title,
+                'message' => $message,
+                'related_report_id' => (int) $match['found_report_id'],
+            ]);
+
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Match decision failed: ' . $exception->getMessage());
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Uamuzi haukuhifadhiwa. Tafadhali jaribu tena.',
+            ], 500);
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => $decision === 'confirmed'
+                ? 'Match imethibitishwa. Mwanafunzi amearifiwa.'
+                : 'Match imekataliwa. Mwanafunzi amearifiwa.',
+            'data' => ['match_id' => $matchId, 'review_status' => $decision],
+        ]);
+    }
+
     public static function markForReview(PDO $pdo, int $matchId): void
     {
         $lookup = $pdo->prepare(
