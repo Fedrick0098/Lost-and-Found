@@ -51,6 +51,15 @@ CREATE TABLE item_categories (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
+INSERT INTO item_categories (name) VALUES
+('Simu na vifaa vya kielektroniki'),
+('Nyaraka'),
+('Mavazi'),
+('Mifuko'),
+('Funguo'),
+('Vifaa binafsi'),
+('Vingine');
+
 CREATE TABLE reports (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     reference_code VARCHAR(24) NOT NULL UNIQUE,
