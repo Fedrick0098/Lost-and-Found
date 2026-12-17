@@ -9,7 +9,7 @@ use Throwable;
 
 final class ReportAttachmentController
 {
-    private const MAX_SIZE = 5242880;
+    private const MAX_SIZE = 5242880;\n    private const MAX_ATTACHMENTS_PER_REPORT = 3;
 
     public static function upload(PDO $pdo, int $reportId, array $user): void
     {
@@ -18,6 +18,12 @@ final class ReportAttachmentController
         $ownerId = $check->fetchColumn();
         if ($ownerId === false || (int) $ownerId !== (int) $user['id']) {
             JsonResponse::send(['success' => false, 'message' => 'Ripoti haipo au huna ruhusa ya kuibadilisha.'], 404);
+        }
+
+        $count = $pdo->prepare('SELECT COUNT(*) FROM report_attachments WHERE report_id = :report_id');
+        $count->execute(['report_id' => $reportId]);
+        if ((int) $count->fetchColumn() >= self::MAX_ATTACHMENTS_PER_REPORT) {
+            JsonResponse::send(['success' => false, 'message' => 'Ripoti inaweza kuwa na picha zisizozidi 3.'], 422);
         }
 
         $file = $_FILES['image'] ?? null;
