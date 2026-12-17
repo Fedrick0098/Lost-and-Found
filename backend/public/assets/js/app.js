@@ -1234,7 +1234,7 @@
       try {
         const reportId = body.report_id;
         delete body.report_id;
-        delete body.report_type;
+        if (reportId) delete body.report_type;
         const data = reportId
           ? await api('/api/reports/' + encodeURIComponent(reportId), { method: 'PATCH', body })
           : await api('/api/reports', { method: 'POST', body });
