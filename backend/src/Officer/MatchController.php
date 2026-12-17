@@ -153,6 +153,26 @@ final class MatchController
                 'related_report_id' => (int) $match['found_report_id'],
             ]);
 
+            $activity = $pdo->prepare(
+                'INSERT INTO case_activity_logs (report_id, actor_user_id, action, details)
+                 VALUES (:report_id, :actor_id, :action, :details)'
+            );
+            $activityDetails = json_encode([
+                'match_id' => $matchId,
+                'decision' => $decision,
+                'reason' => $reason === null ? null : trim((string) $reason),
+                'related_report_id' => (int) $match['found_report_id'],
+            ], JSON_THROW_ON_ERROR);
+
+            foreach ([(int) $match['lost_report_id'], (int) $match['found_report_id']] as $reportId) {
+                $activity->execute([
+                    'report_id' => $reportId,
+                    'actor_id' => $adminId,
+                    'action' => 'match_decision',
+                    'details' => $activityDetails,
+                ]);
+            }
+
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
