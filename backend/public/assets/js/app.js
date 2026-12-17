@@ -163,16 +163,18 @@
   }
 
   function translateInterface(root = app) {
-    if (!root) return;
+    if (!root || root.closest?.('[data-no-translate]') || root.matches?.('[data-no-translate]')) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
-      if (!node.nodeValue || !node.nodeValue.trim()) continue;
+      if (!node.nodeValue || !node.nodeValue.trim()
+        || node.parentElement?.closest('[data-no-translate]')) continue;
       const translated = translateValue(node.nodeValue);
       if (translated !== node.nodeValue) node.nodeValue = translated;
     }
     const attributes = ['placeholder', 'aria-label', 'title', 'alt'];
     root.querySelectorAll('*').forEach((element) => {
+      if (element.closest('[data-no-translate]')) return;
       attributes.forEach((attribute) => {
         if (element.hasAttribute(attribute)) {
           const original = element.getAttribute(attribute);
@@ -210,6 +212,11 @@
     return String(value ?? '').replace(/[&<>"']/g, (char) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[char]);
+  }
+
+  // Preserve user-supplied names and descriptions when the interface language changes.
+  function userText(value) {
+    return '<span data-no-translate>' + escapeHtml(value) + '</span>';
   }
 
   function showWhatsAppShare(url) {
@@ -593,14 +600,14 @@
   }
 
   function reportCard(report) {
-    return '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(report.item_name) +
-      '</h3><div class="data-meta">' + escapeHtml(report.reference_code) + ' · ' + escapeHtml(report.category || '') +
+    return '<article class="data-card"><div class="data-card-head"><div><h3>' + userText(report.item_name) +
+      '</h3><div class="data-meta">' + userText(report.reference_code) + ' · ' + userText(report.category || '') +
       ' · ' + (report.report_type === 'lost' ? 'Kilichopotea' : 'Kilichopatikana') + '</div></div>' +
-      pill(report.status) + '</div><div class="data-description">' + escapeHtml(report.description) +
-      '</div>' + reportAttachmentMarkup(report) + '<div class="data-meta">Mahali: ' + escapeHtml(report.location) + ' · Tarehe: ' +
-      escapeHtml(report.incident_date) + '</div>' +
+      pill(report.status) + '</div><div class="data-description">' + userText(report.description) +
+      '</div>' + reportAttachmentMarkup(report) + '<div class="data-meta">Mahali: ' + userText(report.location) + ' · Tarehe: ' +
+      userText(report.incident_date) + '</div>' +
       (state.user?.role === 'student' && ['submitted','under_review','possible_match'].includes(report.status)
-        ? '<div class="d-flex justify-content-end mt-2"><button class="btn btn-sm btn-outline-success" data-action="edit-report" data-report="' + escapeHtml(report.id) + '">Hariri ripoti</button></div>' : '') + '</article>'; 
+        ? '<div class="d-flex justify-content-end mt-2"><button class="btn btn-sm btn-outline-success" data-action="edit-report" data-report="' + escapeHtml(report.id) + '">Hariri ripoti</button></div>' : '') + '</article>';
   }
 
   function matchConfidenceLabel(score) {
