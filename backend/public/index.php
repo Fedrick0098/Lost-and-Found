@@ -132,9 +132,10 @@ if (isset($authRoutes[$path])) {
 
 
 $adminStatusMatch = preg_match('#^/api/admin/users/([1-9][0-9]*)/status$#', $path, $matches) === 1;
+$adminRoleMatch = preg_match('#^/api/admin/users/([1-9][0-9]*)/role$#', $path, $roleMatches) === 1;
 $isPendingUsersRoute = $path === '/api/admin/users/pending';
 
-if ($isPendingUsersRoute || $adminStatusMatch) {
+if ($isPendingUsersRoute || $adminStatusMatch || $adminRoleMatch) {
     $requiredMethod = $isPendingUsersRoute ? 'GET' : 'PATCH';
 
     if ($method !== $requiredMethod) {
@@ -162,9 +163,18 @@ if ($isPendingUsersRoute || $adminStatusMatch) {
             AdminController::pendingUsers($pdo);
         }
 
-        AdminController::updateAccountStatus(
+        if ($adminStatusMatch) {
+            AdminController::updateAccountStatus(
+                $pdo,
+                (int) $matches[1],
+                (int) $admin['id'],
+                Request::json()
+            );
+        }
+
+        AdminController::updateUserRole(
             $pdo,
-            (int) $matches[1],
+            (int) $roleMatches[1],
             (int) $admin['id'],
             Request::json()
         );
