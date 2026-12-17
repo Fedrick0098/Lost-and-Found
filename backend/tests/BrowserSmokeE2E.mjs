@@ -22,8 +22,22 @@ async function signIn(page, credentials, role) {
   await page.locator('#password').fill(credentials.password);
   await page.locator('#auth-form button[type="submit"]').click();
   await page.locator('#main-content').waitFor({ state: 'visible', timeout: 10000 });
-  await page.getByRole('button', { name: 'Muhtasari' }).waitFor({ state: 'visible' });
+  const overviewLink = page.locator('#side-nav button[data-tab="overview"]');
+  await overviewLink.waitFor({ state: 'attached', timeout: 10000 });
+  if (await page.evaluate(() => window.innerWidth < 768) && !(await overviewLink.isVisible())) {
+    await page.getByRole('button', { name: 'Menyu' }).click();
+  }
+  await overviewLink.waitFor({ state: 'visible', timeout: 10000 });
   check(`${role} can sign in and reach the dashboard`, true);
+}
+
+async function openMobileNav(page, tab) {
+  const link = page.locator('#side-nav button[data-tab="' + tab + '"]');
+  if (!(await link.isVisible())) {
+    await page.getByRole('button', { name: 'Menyu' }).click();
+  }
+  await link.waitFor({ state: 'visible', timeout: 10000 });
+  await link.click();
 }
 
 try {
@@ -44,10 +58,10 @@ try {
   check('Student navigation does not expose Admin-only menus',
     await mobile.getByRole('button', { name: 'Groups za mfumo' }).count() === 0 &&
     await mobile.getByRole('button', { name: 'Usambazaji WhatsApp' }).count() === 0);
-  await mobile.getByRole('button', { name: 'Ripoti zangu' }).click();
+  await openMobileNav(mobile, 'reports');
   await mobile.getByRole('heading', { name: 'Ripoti zangu' }).waitFor();
   check('Student navigation opens the reports screen', true);
-  await mobile.locator('#side-nav').getByRole('button', { name: 'Ripoti kitu' }).click();
+  await openMobileNav(mobile, 'create');
   await mobile.getByRole('heading', { name: 'Ripoti kitu' }).waitFor();
   check('Student navigation opens the report form', true);
   const dashboardOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
