@@ -34,6 +34,7 @@ require_once __DIR__ . '/../src/Notifications/NotificationController.php';
 require_once __DIR__ . '/../src/Communications/CommunicationController.php';
 require_once __DIR__ . '/../src/Communications/WhatsAppShareMessage.php';
 require_once __DIR__ . '/../src/Matching/MemberMatchController.php';
+require_once __DIR__ . '/../src/Groups/PlatformGroupController.php';
 
 header('X-Content-Type-Options: nosniff');
 
@@ -63,7 +64,7 @@ if (PHP_SAPI === 'cli-server' && $method === 'GET') {
     }
 }
 
-if (str_starts_with($path, '/api/courses') || str_starts_with($path, '/api/announcements') || str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || str_starts_with($path, '/api/notifications') || str_starts_with($path, '/api/matches') || $path === '/api/reports') {
+if (str_starts_with($path, '/api/groups') || str_starts_with($path, '/api/courses') || str_starts_with($path, '/api/announcements') || str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || str_starts_with($path, '/api/notifications') || str_starts_with($path, '/api/matches') || $path === '/api/reports') {
     SessionManager::start();
 }
 
@@ -559,6 +560,58 @@ if ($whatsappGroupsRoute || $whatsappGroupDelete || $whatsappReportsRoute || $wh
             'success' => false,
             'message' => 'Huduma ya usimamizi wa WhatsApp haipatikani kwa sasa.',
         ], 503);
+    }
+}
+
+$adminPlatformGroupsRoute = $path === '/api/admin/groups';
+$adminPlatformGroupDelete = preg_match('#^/api/admin/groups/([1-9][0-9]*)$#', $path, $platformGroupDeleteMatches) === 1;
+$memberPlatformGroupsRoute = $path === '/api/groups';
+$platformGroupReportsMatch = preg_match('#^/api/groups/([1-9][0-9]*)/reports$#', $path, $platformGroupReportsMatches) === 1;
+
+if ($adminPlatformGroupsRoute || $adminPlatformGroupDelete) {
+    $requiredMethod = $adminPlatformGroupsRoute
+        ? ($method === 'GET' ? 'GET' : 'POST')
+        : 'DELETE';
+    if ($method !== $requiredMethod) {
+        header('Allow: ' . ($adminPlatformGroupsRoute ? 'GET, POST' : 'DELETE'));
+        JsonResponse::send(['success' => false, 'message' => 'Method not allowed.'], 405);
+    }
+    if ($method !== 'GET' && !SessionManager::verifyCsrf()) {
+        JsonResponse::send(['success' => false, 'message' => 'CSRF token haipo au si sahihi.'], 419);
+    }
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $admin = AuthGuard::requireRole($pdo, ['admin']);
+        if ($adminPlatformGroupsRoute && $method === 'GET') {
+            PlatformGroupController::index($pdo, $admin);
+        }
+        if ($adminPlatformGroupsRoute && $method === 'POST') {
+            PlatformGroupController::create($pdo, Request::json(), (int) $admin['id']);
+        }
+        PlatformGroupController::delete($pdo, (int) $platformGroupDeleteMatches[1]);
+    } catch (Throwable $exception) {
+        error_log('Platform group administration failed: ' . $exception->getMessage());
+        JsonResponse::send(['success' => false, 'message' => 'Huduma ya groups haipatikani kwa sasa.'], 503);
+    }
+}
+
+if ($memberPlatformGroupsRoute || $platformGroupReportsMatch) {
+    if ($method !== 'GET') {
+        header('Allow: GET');
+        JsonResponse::send(['success' => false, 'message' => 'Method not allowed.'], 405);
+    }
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $user = AuthGuard::requireRole($pdo, ['student', 'admin']);
+        if ($memberPlatformGroupsRoute) {
+            PlatformGroupController::index($pdo, $user);
+        }
+        PlatformGroupController::reports($pdo, (int) $platformGroupReportsMatches[1], $user);
+    } catch (Throwable $exception) {
+        error_log('Platform group request failed: ' . $exception->getMessage());
+        JsonResponse::send(['success' => false, 'message' => 'Taarifa za group hazipatikani kwa sasa.'], 503);
     }
 }
 
