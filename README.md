@@ -125,6 +125,7 @@ Set the generated value as `APP_OWNERSHIP_ENCRYPTION_KEY` in the server environm
 The report request accepts `report_type` (`lost` or `found`), `category_id`, `item_name`, `description`, `incident_date` (YYYY-MM-DD), and `location`. Optional attributes are `colour`, `brand_model`, `distinctive_features`, and `approximate_time`. A lost report must include `ownership_clue`; a found report must include `custody_location`.
 
 Ownership clues are encrypted with libsodium before they are stored in `private_ownership_clues`. They are not included in report creation responses or the user's report list. The report-detail endpoint exposes the clue only to an authenticated, active Officer.
+Reports may include one optional image uploaded after the report record is created. The attachment endpoint accepts JPG, PNG, or WEBP images up to 5 MB, verifies the actual image MIME type, and stores files under `backend/storage/report-attachments` rather than the public web root. Direct web access to `backend/storage` is denied. The report owner and authorized Officers can view the attachment through the authenticated image endpoint. Ensure the PHP `fileinfo` extension is enabled and that the application process can write to `backend/storage`.
 
 
 ## Matching Engine
