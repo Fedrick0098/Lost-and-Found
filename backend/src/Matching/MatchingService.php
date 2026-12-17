@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace App\\Matching;
+namespace App\Matching;
 
 use DateTimeImmutable;
 use PDO;
@@ -124,8 +124,7 @@ final class MatchingService
         );
 
         if ($daysApart !== null) {
-            $dateScore = max(0.0, 1.0 - ($daysApart / 31.0)) * 10.0;
-            $score += $dateScore;
+            $score += max(0.0, 1.0 - ($daysApart / 31.0)) * 10.0;
 
             if ($daysApart <= 7) {
                 $reasons[] = 'Tarehe za tukio ziko karibu.';
@@ -198,8 +197,8 @@ final class MatchingService
     private static function tokens(string $value): array
     {
         $normalized = mb_strtolower(trim($value), 'UTF-8');
-        $normalized = preg_replace('/[^\\p{L}\\p{N}]+/u', ' ', $normalized) ?? '';
-        $parts = preg_split('/\\s+/u', $normalized, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $normalized = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $normalized) ?? '';
+        $parts = preg_split('/\s+/u', $normalized, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         return array_values(array_unique($parts));
     }
