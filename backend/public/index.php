@@ -300,9 +300,10 @@ if ($officerMatchesRoute || $officerReportsRoute || $officerReportMatch || $offi
 
 $claimsMineRoute = $path === '/api/claims/mine';
 $claimsCreateRoute = $path === '/api/claims';
+$claimResponseMatch = preg_match('#^/api/claims/([1-9][0-9]*)/response$#', $path, $claimResponseMatches) === 1;
 
-if ($claimsMineRoute || $claimsCreateRoute) {
-    $requiredMethod = $claimsCreateRoute ? 'POST' : 'GET';
+if ($claimsMineRoute || $claimsCreateRoute || $claimResponseMatch) {
+    $requiredMethod = $claimsMineRoute ? 'GET' : ($claimsCreateRoute ? 'POST' : 'PATCH');
 
     if ($method !== $requiredMethod) {
         header('Allow: ' . $requiredMethod);
@@ -312,7 +313,7 @@ if ($claimsMineRoute || $claimsCreateRoute) {
         ], 405);
     }
 
-    if ($claimsCreateRoute && !SessionManager::verifyCsrf()) {
+    if ($method !== 'GET' && !SessionManager::verifyCsrf()) {
         JsonResponse::send([
             'success' => false,
             'message' => 'CSRF token haipo au si sahihi.',
@@ -326,6 +327,15 @@ if ($claimsMineRoute || $claimsCreateRoute) {
 
         if ($claimsMineRoute) {
             ClaimController::mine($pdo, (int) $user['id']);
+        }
+
+        if ($claimResponseMatch) {
+            ClaimController::respond(
+                $pdo,
+                (int) $claimResponseMatches[1],
+                (int) $user['id'],
+                Request::json()
+            );
         }
 
         ClaimController::create($pdo, (int) $user['id'], Request::json());
