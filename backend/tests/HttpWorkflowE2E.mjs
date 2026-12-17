@@ -149,6 +149,36 @@ const admin = new ApiSession('admin');
 const adminUser = await admin.login(fixture.admin);
 check('Admin login returns the Admin role', () => assert.equal(adminUser.role, 'admin'));
 
+const studentMatchingSettings = await lostStudent.request('GET', '/api/admin/settings/matching');
+check('Student cannot read Admin-only Matching Engine settings', () => assert.equal(studentMatchingSettings.status, 403));
+
+const matchingSettingsResponse = await admin.request('GET', '/api/admin/settings/matching');
+assert.equal(matchingSettingsResponse.status, 200, JSON.stringify(matchingSettingsResponse.payload));
+const matchingSettings = matchingSettingsResponse.payload.data.settings;
+check('Admin can read validated Matching Engine defaults', () => {
+  assert.equal(matchingSettings.minimum_score, 30);
+  assert.equal(matchingSettings.candidate_window_days, 90);
+  assert.equal(matchingSettings.candidate_limit, 200);
+  assert.equal(Object.values(matchingSettings.weights).reduce((sum, value) => sum + value, 0), 100);
+});
+
+const matchingSettingsUpdate = await admin.request('PATCH', '/api/admin/settings/matching', {
+  ...matchingSettings,
+  minimum_score: 32,
+});
+check('Admin can update Matching Engine configuration', () => {
+  assert.equal(matchingSettingsUpdate.status, 200);
+  assert.equal(matchingSettingsUpdate.payload.data.settings.minimum_score, 32);
+});
+
+const invalidMatchingSettings = await admin.request('PATCH', '/api/admin/settings/matching', {
+  ...matchingSettings,
+  weights: { ...matchingSettings.weights, item_name: 99 },
+});
+check('Matching Engine rejects unsafe scoring weights', () => assert.equal(invalidMatchingSettings.status, 422));
+
+
+
 const adminFoundDetails = await admin.request('GET', `/api/officer/reports/${foundReport.payload.data.id}`);
 check('Admin can inspect confidential found-item custody details', () => {
   assert.equal(adminFoundDetails.status, 200);
