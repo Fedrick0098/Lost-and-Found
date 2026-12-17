@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-namespace App\\Groups;
+namespace App\Groups;
 
-use App\\Http\\JsonResponse;
+use App\Http\JsonResponse;
 use PDO;
 use Throwable;
 
@@ -104,7 +104,7 @@ final class PlatformGroupController
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            if ($exception instanceof \\PDOException && $exception->getCode() === '23000') {
+            if ($exception instanceof \PDOException && $exception->getCode() === '23000') {
                 JsonResponse::send(['success' => false, 'message' => 'Group lenye jina hili tayari lipo.'], 409);
             }
             throw $exception;
