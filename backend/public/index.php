@@ -244,6 +244,9 @@ if ($isAdminReadRoute || $adminStatusMatch || $adminRoleMatch) {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
         $admin = AuthGuard::requireRole($pdo, ['admin']);
+        if ($method !== 'GET') {
+            $applyRateLimit($pdo, 'admin-user-write', 30, 3600, (int) $admin['id']);
+        }
 
         if ($isPendingUsersRoute) {
             AdminController::pendingUsers($pdo);
