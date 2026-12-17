@@ -371,7 +371,7 @@
     if (tab === 'create') { await renderReportForm(); return; }
     if (tab === 'matches') {
       const data = await api('/api/matches/mine');
-      main.innerHTML = heading('Possible matches', 'Vitu vilivyopatikana vinavyoweza kufanana na ripoti zako za kupoteza.') +
+      main.innerHTML = heading('Vitu vinavyoweza kufanana', 'Mapendekezo ya vitu vilivyopatikana yanayoweza kuhusiana na ripoti zako.') +
         '<div class="alert alert-info small">Alama ya kufanana ni pendekezo tu, si uthibitisho wa umiliki. Msimamizi atahakiki claim yako.</div>' +
         (data.matches.length ? data.matches.map(memberMatchCard).join('') :
           emptyState('◎', 'Hakuna match kwa sasa', 'Mfumo utakuonyesha mapendekezo pale taarifa zinazofanana zitakapopatikana.'));
@@ -417,18 +417,24 @@
         ? '<div class="d-flex justify-content-end mt-2"><button class="btn btn-sm btn-outline-success" data-action="edit-report" data-report="' + escapeHtml(report.id) + '">Hariri ripoti</button></div>' : '') + '</article>'; 
   }
 
+  function matchConfidenceLabel(score) {
+    const value = Number(score) || 0;
+    if (value >= 80) return 'Ulinganifu mkubwa';
+    if (value >= 60) return 'Ulinganifu wa wastani';
+    return 'Ulinganifu wa chini';
+  }
+
   function memberMatchCard(match) {
     const reasons = Array.isArray(match.reasons) ? match.reasons : [];
     return '<article class="data-card"><div class="data-card-head"><div><div class="data-meta mb-1">' +
       escapeHtml(match.category) + ' · Ref: ' + escapeHtml(match.found_reference_code) + '</div><h3>' +
-      escapeHtml(match.found_item_name) + '</h3></div><div class="score-ring">' +
+      escapeHtml(match.found_item_name) + '</h3><div class="data-meta">' + matchConfidenceLabel(match.score) + '</div></div><div class="score-ring">' +
       escapeHtml(Math.round(Number(match.score))) + '%</div></div><div class="data-description">' +
       escapeHtml(match.found_description) + '</div>' + reportAttachmentMarkup({ id: match.found_report_id, attachments: match.found_attachments }) + '<div class="data-meta">Rangi: ' +
       escapeHtml(match.found_colour || 'Haijatajwa') + ' · Mahali: ' + escapeHtml(match.found_location) +
-      ' · Hifadhi: ' + escapeHtml(match.custody_location || 'Wasiliana na Msimamizi') + '</div>' +
-      '<div class="reason-list">' + reasons.map((reason) => '<span class="reason-chip">' +
+      '</div><div class="reason-list">' + reasons.map((reason) => '<span class="reason-chip">' +
         escapeHtml(typeof reason === 'string' ? reason : (reason.label || reason.reason || 'Kigezo kinafanana')) +
-        '</span>').join('') + '</div><div class="d-flex justify-content-end mt-3"><button class="btn btn-sm btn-success" data-action="open-claim" data-match="' +
+        '</span>').join('') + '</div><div class="alert alert-light small mt-3 mb-0">Huu ni ulinganifu wa awali, si uthibitisho wa umiliki. Msimamizi atakagua taarifa kabla ya hatua ya claim.</div><div class="d-flex justify-content-end mt-3"><button class="btn btn-sm btn-success" data-action="open-claim" data-match="' +
       escapeHtml(match.id) + '">Wasilisha claim</button></div></article>';
   }
 
@@ -517,7 +523,7 @@
     }
     if (tab === 'matches') {
       const data = await api('/api/officer/matches');
-      main.innerHTML = heading('Possible matches', 'Mapendekezo ya mfumo kwa ajili ya uchunguzi wa msimamizi.') +
+      main.innerHTML = heading('Ulinganifu wa taarifa', 'Mapendekezo yaliyopangwa kwa alama ya ulinganifu; kagua kila taarifa kabla ya kutoa uamuzi.') +
         (data.matches.length ? data.matches.map(officerMatchCard).join('') :
           emptyState('◎', 'Hakuna possible match', 'Mapendekezo mapya yataonekana hapa.'));
       return;
@@ -553,7 +559,7 @@
       '<div class="data-meta mt-2">Lost: ' + escapeHtml(match.lost_location) + ' · Found: ' +
       escapeHtml(match.found_location) + '</div><div class="reason-list">' +
       reasons.map((reason) => '<span class="reason-chip">' + escapeHtml(typeof reason === 'string' ? reason : (reason.label || reason.reason || 'Kigezo kinafanana')) + '</span>').join('') +
-      '</div><div class="mt-3">' + pill(match.review_status) + '</div></article>';
+      '</div><div class="data-meta mt-2">' + matchConfidenceLabel(match.score) + '</div><div class="mt-3">' + pill(match.review_status) + '</div></article>';
   }
 
   function officerClaimCard(claim) {
@@ -882,7 +888,9 @@
       (data.notifications.length ? '<div class="panel">' + data.notifications.map((item) =>
         '<div class="notification-item ' + (item.read_at ? 'read' : '') + '"><span class="notification-dot"></span><div class="flex-grow-1"><div class="notification-title">' +
         escapeHtml(item.title) + '</div><div class="notification-message">' + escapeHtml(item.message) +
-        '</div><div class="notification-time">' + dateLabel(item.created_at) + '</div></div>' +
+        '</div><div class="notification-time">' + dateLabel(item.created_at) + '</div>' +
+        (['possible_match', 'possible_match_admin'].includes(item.event_type) ? '<button class="btn btn-sm btn-success mt-2" data-action="open-match-notification" data-notification="' +
+          escapeHtml(item.id) + '">Angalia ulinganifu</button>' : '') + '</div>' +
         (!item.read_at ? '<button class="btn btn-sm btn-outline-secondary align-self-center" data-action="read-notification" data-notification="' +
           escapeHtml(item.id) + '">Soma</button>' : '') + '</div>'
       ).join('') + '</div>' : emptyState('♧', 'Hakuna taarifa bado', 'Ukipata taarifa mpya zitaonekana hapa.'));
@@ -1171,6 +1179,13 @@
           method: 'POST', body: { notes: notes || null }
         });
         toast('Makabidhiano yamehifadhiwa.'); loadTab('claims'); return;
+      }
+      if (action === 'open-match-notification') {
+        if (control.dataset.notification) {
+          await api('/api/notifications/' + encodeURIComponent(control.dataset.notification) + '/read', { method: 'PATCH', body: {} });
+        }
+        await loadTab('matches');
+        return;
       }
       if (action === 'read-notification') {
         await api('/api/notifications/' + encodeURIComponent(control.dataset.notification) + '/read', { method: 'PATCH', body: {} });
