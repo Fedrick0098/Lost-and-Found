@@ -135,39 +135,39 @@ button, input, select, textarea { font: inherit; }
 
 /* RUCU Lost & Found visual themes */
 :root {
-  --brand: #a34f36;
-  --brand-dark: #793824;
-  --brand-soft: #f4e8df;
-  --ink: #292522;
-  --muted: #766e68;
-  --surface: #fffdf9;
-  --canvas: #f5f0e9;
-  --line: #e8ddd2;
+  --brand: #5b456e;
+  --brand-dark: #42334f;
+  --brand-soft: #eee8f2;
+  --ink: #28232e;
+  --muted: #706a78;
+  --surface: #fffdfd;
+  --canvas: #f6f3f8;
+  --line: #e6deeb;
   --warning-soft: #fff2d8;
   --danger-soft: #fae9e5;
-  --shadow: 0 18px 48px rgba(65, 42, 30, .09);
+  --shadow: 0 18px 48px rgba(47, 34, 58, .09);
 }
 body[data-theme="dark"] {
-  --brand: #df9678;
-  --brand-dark: #c47b5e;
-  --brand-soft: #3c2d29;
-  --ink: #f4eee9;
-  --muted: #b7aaa1;
-  --surface: #211f1d;
-  --canvas: #171615;
-  --line: #39332f;
+  --brand: #d0b6e0;
+  --brand-dark: #b594cb;
+  --brand-soft: #3b3045;
+  --ink: #f4eff7;
+  --muted: #b9adbf;
+  --surface: #211c26;
+  --canvas: #17131b;
+  --line: #3b3242;
   --warning-soft: #403321;
   --danger-soft: #402927;
 }
 body[data-theme="campus"] {
-  --brand: #526c58;
-  --brand-dark: #3e5544;
-  --brand-soft: #e5ece2;
-  --ink: #292d27;
-  --muted: #70786d;
-  --surface: #fffef9;
-  --canvas: #eff1e9;
-  --line: #dfe4d8;
+  --brand: #426a63;
+  --brand-dark: #31524d;
+  --brand-soft: #e2efeb;
+  --ink: #202c2a;
+  --muted: #697975;
+  --surface: #fcfffd;
+  --canvas: #edf4f1;
+  --line: #d8e5df;
   --warning-soft: #fff2d8;
   --danger-soft: #fae9e5;
 }
@@ -585,4 +585,31 @@ body[data-theme="campus"] .auth-aside { background: radial-gradient(circle at 85
 @media (max-width: 600px) {
   .language-mark { width: 24px; height: 24px; }
   .language-control button { min-width: 36px; padding: .4rem .58rem; }
+}
+
+
+/* Refined academic product styling: aubergine, pearl and mineral teal */
+.panel, .stat-card, .data-card, .landing-feature {
+  border-radius: 20px;
+  box-shadow: 0 8px 26px rgba(47, 34, 58, .045);
+}
+.stat-card, .data-card, .landing-feature {
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.data-card:hover, .landing-feature:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--brand) 28%, var(--line));
+  box-shadow: 0 14px 32px rgba(47, 34, 58, .085);
+}
+.panel { border-radius: 18px; }
+.btn, .form-control, .form-select { border-radius: 12px; }
+.btn-success { box-shadow: 0 5px 14px color-mix(in srgb, var(--brand) 18%, transparent); }
+.app-topbar { box-shadow: 0 4px 18px rgba(35, 28, 43, .035); }
+.page-heading h1 { letter-spacing: -.045em; }
+.landing-hero { gap: clamp(1.8rem, 4vw, 3.5rem); }
+.landing-photo { border-radius: 30px; }
+.landing-photo-frame { border-width: 1.5px; }
+.theme-control, .language-control { box-shadow: 0 5px 18px rgba(47, 34, 58, .055); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
