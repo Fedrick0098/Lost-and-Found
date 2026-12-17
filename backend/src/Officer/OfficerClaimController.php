@@ -1,14 +1,14 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Msimamizi;
+namespace App\Officer;
 
 use App\Http\JsonResponse;
 use App\Security\SecretEncryption;
 use PDO;
 use Throwable;
 
-final class MsimamiziClaimController
+final class OfficerClaimController
 {
     public static function index(PDO $pdo): void
     {
