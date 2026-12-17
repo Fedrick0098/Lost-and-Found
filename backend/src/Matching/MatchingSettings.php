@@ -72,6 +72,11 @@ final class MatchingSettings
         $windowDays = filter_var($input['candidate_window_days'] ?? null, FILTER_VALIDATE_INT);
         $candidateLimit = filter_var($input['candidate_limit'] ?? null, FILTER_VALIDATE_INT);
         $weightsInput = $input['weights'] ?? null;
+        // Request::json() decodes the top-level JSON object to an array,
+        // while nested JSON objects (such as weights) remain stdClass.
+        if ($weightsInput instanceof \\stdClass) {
+            $weightsInput = get_object_vars($weightsInput);
+        }
 
         if ($minimumScore === false || $minimumScore < 0 || $minimumScore > 100) {
             throw new InvalidArgumentException('Kiwango cha chini cha match lazima kiwe kati ya 0 na 100.');
