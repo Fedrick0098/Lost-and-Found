@@ -191,6 +191,11 @@ final class AuthController
             ], 403);
         }
 
+        // Keep legacy Officer accounts working as Admin during migration.
+        if ($user['role'] === 'officer') {
+            $user['role'] = 'admin';
+        }
+
         SessionManager::regenerate();
         $_SESSION['user_id'] = (int) $user['id'];
 
@@ -234,6 +239,10 @@ final class AuthController
                 'success' => false,
                 'message' => 'Akaunti haipatikani au haijaidhinishwa.',
             ], 401);
+        }
+
+        if ($user['role'] === 'officer') {
+            $user['role'] = 'admin';
         }
 
         JsonResponse::send([
