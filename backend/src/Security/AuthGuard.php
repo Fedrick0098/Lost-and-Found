@@ -26,7 +26,7 @@ final class AuthGuard
         }
 
         $statement = $pdo->prepare(
-            'SELECT u.id, u.full_name, u.email, u.account_status, r.name AS role
+            'SELECT u.id, u.full_name, u.email, u.course_id, u.account_status, r.name AS role
              FROM users u
              INNER JOIN roles r ON r.id = u.role_id
              WHERE u.id = :user_id
