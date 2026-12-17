@@ -10,6 +10,8 @@ require_once __DIR__ . '/../src/Http/JsonResponse.php';
 require_once __DIR__ . '/../src/Http/Request.php';
 require_once __DIR__ . '/../src/Security/SessionManager.php';
 require_once __DIR__ . '/../src/Auth/AuthController.php';
+require_once __DIR__ . '/../src/Security/AuthGuard.php';
+require_once __DIR__ . '/../src/Admin/AdminController.php';
 
 header('X-Content-Type-Options: nosniff');
 
@@ -21,7 +23,7 @@ if ($path === '') {
     $path = '/';
 }
 
-if (str_starts_with($path, '/api/auth/')) {
+if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/')) {
     SessionManager::start();
 }
 
@@ -113,6 +115,54 @@ if (isset($authRoutes[$path])) {
         }
     } catch (Throwable $exception) {
         error_log('Authentication request failed: ' . $exception->getMessage());
+
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Huduma haipatikani kwa sasa. Tafadhali jaribu tena.',
+        ], 503);
+    }
+}
+
+
+$adminStatusMatch = preg_match('#^/api/admin/users/([1-9][0-9]*)/status$#', $path, $matches) === 1;
+$isPendingUsersRoute = $path === '/api/admin/users/pending';
+
+if ($isPendingUsersRoute || $adminStatusMatch) {
+    $requiredMethod = $isPendingUsersRoute ? 'GET' : 'PATCH';
+
+    if ($method !== $requiredMethod) {
+        header('Allow: ' . $requiredMethod);
+
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Method not allowed.',
+        ], 405);
+    }
+
+    if ($method !== 'GET' && !SessionManager::verifyCsrf()) {
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'CSRF token haipo au si sahihi. Pata token mpya kisha jaribu tena.',
+        ], 419);
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $admin = AuthGuard::requireRole($pdo, ['admin']);
+
+        if ($isPendingUsersRoute) {
+            AdminController::pendingUsers($pdo);
+        }
+
+        AdminController::updateAccountStatus(
+            $pdo,
+            (int) $matches[1],
+            (int) $admin['id'],
+            Request::json()
+        );
+    } catch (Throwable $exception) {
+        error_log('Admin request failed: ' . $exception->getMessage());
 
         JsonResponse::send([
             'success' => false,
