@@ -73,14 +73,15 @@ final class AdminController
             }
 
             if ($target['role'] === 'admin' && $status === 'suspended') {
-                $adminCountStatement = $pdo->query(
-                    "SELECT COUNT(*)
+                $activeAdminsStatement = $pdo->query(
+                    "SELECT u.id
                      FROM users u
                      INNER JOIN roles r ON r.id = u.role_id
-                     WHERE r.name = 'admin' AND u.account_status = 'active'"
+                     WHERE r.name = 'admin' AND u.account_status = 'active'
+                     FOR UPDATE"
                 );
 
-                if ((int) $adminCountStatement->fetchColumn() <= 1) {
+                if (count($activeAdminsStatement->fetchAll()) <= 1) {
                     $pdo->rollBack();
 
                     JsonResponse::send([
