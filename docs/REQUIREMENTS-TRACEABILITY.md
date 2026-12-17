@@ -4,7 +4,7 @@
 **Branch reviewed:** `feat/project-foundation`  
 **Reference:** `PROJECT(1).docx`
 
-This is an implementation audit, not a claim that the application has passed full production or end-to-end acceptance testing. “Present” means the corresponding implementation was found in the branch source; runtime behavior still needs database-backed and browser verification.
+This is an implementation audit, not a claim that the application has passed full production or complete browser acceptance testing. “Present” means the corresponding implementation was found in the branch source; runtime behavior is verified only to the extent stated below.
 
 ## 1. Architecture currently in the repository
 
@@ -57,10 +57,10 @@ The legacy `/api/officer/` route prefix remains in the code for compatibility, b
 
 | Requirement from PROJECT(1).docx | Current implementation evidence | Audit status |
 |---|---|---|
-| Secure registration, login, logout and account roles | AuthController, AuthGuard, SessionManager; password hashing, server-side role checks and CSRF | Present in source; runtime integration tests pending |
+| Secure registration, login, logout and account roles | AuthController, AuthGuard, SessionManager; password hashing, server-side role checks and CSRF | Verified by HTTP E2E for registration, login, Student/Admin role checks and pending-account login denial |
 | Student account approval and protected Admin provisioning | Admin user-management endpoints and CLI bootstrap | Present in source |
 | Lost and found reporting with validation and reference number | ReportController validates fields, saves reports and generates LF references | Present in source |
-| Secret ownership clue hidden from public views | Separate encrypted private_ownership_clues table and Admin claim review | Present in source; keep testing all response paths |
+| Secret ownership clue hidden from public views | Separate encrypted private_ownership_clues table and Admin claim review | Verified by HTTP E2E that the private clue is not returned in the report-creation response; all other response paths still require audit |
 | Found-item custody/collection location | Required custody_location on found report; Admin claim review reads it | Present in source |
 | Optional report photographs | Authenticated attachment upload/view, MIME and size checks, private storage | Present; Admin attachment access was corrected in this audit |
 | Automatic opposite-type matching | MatchingService compares central reports, same category, date window, weighted score and non-secret attributes | Present in source |
@@ -68,13 +68,13 @@ The legacy `/api/officer/` route prefix remains in the code for compatibility, b
 | Recalculate after report edits | Suggested matches are refreshed when a report is updated; reviewed decisions are preserved | Present in source |
 | Notify Student and Admin about possible matches | MatchingService creates Student and active Admin notifications | Present in source |
 | Claims, additional information, approval/rejection | ClaimController and OfficerClaimController; claim creation is gated by Admin-confirmed match | Present in source |
-| Actual handover before closing a case | Handover endpoint writes handover record and updates both reports | Present in source; database-backed workflow tests pending |
+| Actual handover before closing a case | Handover endpoint writes handover record and updates both reports | Verified by MySQL integration and HTTP E2E through claim approval and handover |
 | Case activity and Admin audit history | case_activity_logs and admin_activity_logs | Present in source |
 | Central university groups managed by Admin | PlatformGroupController, memberships, exclusions and report feeds | Present in source |
 | Matching across groups | MatchingService searches the central reports table without group/course filters | Present in source |
 | WhatsApp announcements | Public-safe share composer and Admin confirmation log | Partial by design; not automatic delivery |
 | In-app notifications | User-scoped notification listing and read endpoints | Present in source |
-| Responsive web UI and mobile application form | Responsive web UI and installable PWA | Present in source; device/browser testing pending |
+| Responsive web UI and mobile application form | Responsive web UI and installable PWA | Present in source; API-level workflow tested, but visual browser/device acceptance remains pending |
 | Free-first technology direction | PHP, MySQL, local Bootstrap, in-app notifications and optional integrations | Aligned; zero-cost hosting is not yet verified |
 | Search and filtering | Admin report list and group/report views include filtering paths | Needs focused Student/Admin browser acceptance tests |
 | Reliability, availability and fault tolerance | Database health endpoint; matching errors do not block report creation; external channels are optional | Partial; failure/recovery tests pending |
@@ -86,8 +86,8 @@ These are the remaining items that must not be described as completed:
 1. **University structure is only partially normalized.** The schema has a `courses` table with a text `faculty` field, but it does not yet model campuses, faculties and programmes as separate related entities. Internal groups currently target a course or the university.
 2. **Matching configuration is hard-coded.** Candidate window, candidate limit, minimum score and scoring weights are constants in MatchingService. The document asks for a configurable scoring mechanism; configuration through a safe settings layer is still needed.
 3. **Rate limiting is not yet implemented.** The security section explicitly requires rate limiting for sensitive operations such as authentication and claim/report actions.
-4. **Database-backed integration coverage is now present but bounded.** CI loads the canonical schema into a disposable MySQL 8 service, runs the production MatchingService against MySQL, and checks persisted match notifications, claim states, Student response, Admin approval, handover records and final report states. The claim lifecycle portion verifies database persistence contracts; it does not invoke every HTTP controller or prove session/CSRF behavior end-to-end.
-5. **No full browser end-to-end suite yet.** The CI does not currently prove every visible button, mobile navigation, file upload, theme switching or Student/Admin journeys in a real browser.
+4. **Database-backed and HTTP integration coverage is now present but bounded.** CI loads the canonical schema into a disposable MySQL 8 service, runs the production MatchingService, and verifies persisted match notifications, claim states, Student response, Admin approval and handover. The HTTP suite exercises the actual PHP front controller and checks registration, login, role boundaries, CSRF rejection, lost/found report submission, matching, Admin review, claim, more-information response, approval and handover. It currently contains 23 assertions/checks. It does not replace full browser/mobile UI testing or test every API endpoint.
+5. **No full browser end-to-end suite yet.** The API workflow is exercised through the PHP HTTP server, but CI does not yet prove every visible button, mobile navigation, file upload, theme switching or Student/Admin journeys in a real browser.
 6. **Backup and restore are not automated or tested.** Private attachment storage and encryption-key backup requirements are documented, but a repeatable backup/restore workflow still needs implementation and verification.
 7. **SMS is not integrated.** In-app notifications are implemented; SMS remains optional and requires a legitimate provider/API with confirmed cost and access.
 8. **WhatsApp delivery is not automatic.** The current safe workflow prepares a message and opens WhatsApp for manual group selection. The share log records Admin confirmation, not provider delivery.
@@ -103,11 +103,13 @@ These are the remaining items that must not be described as completed:
 - Removed the redundant legacy `officer` role from five general API route allowlists. `AuthGuard` remains responsible for normalizing any legacy Officer account to Admin, so the two-role model is explicit at route boundaries.
 - Extended the claim/security contract test to assert the two-role allowlist rule and legacy-role normalization.
 - Added `backend/tests/MySqlWorkflowIntegrationTest.php` and a MySQL 8 CI service. The test loads the canonical schema, calls the production MatchingService, and verifies persisted notifications, claim lifecycle states and handover results.
+- Added `backend/tests/HttpWorkflowFixture.php` and `backend/tests/HttpWorkflowE2E.mjs`. CI now runs the real PHP front controller with disposable MySQL-backed accounts and completes 23 HTTP workflow/security checks.
+- The HTTP tests exposed and fixed a production issue: `backend/public/index.php` did not load `MatchingService.php`, so automatic matching was silently skipped when reports were submitted through the API. The front controller now loads the service before `ReportController`.
 
 ## 6. Recommended next implementation order
 
 1. Finish a route-by-route authorization and privacy audit, including all report, attachment, match, claim, notification and group endpoints.
-2. Extend MySQL integration coverage to invoke the real HTTP/controller workflow for registration, report creation, claim decisions, more-information responses and handover, including rollback and authorization failures.
+2. Extend HTTP integration tests with rollback, cross-user ownership denial, attachment privacy, group membership boundaries and notification privacy cases.
 3. Add browser end-to-end tests for Student and Admin flows, including mobile viewport and every visible action.
 4. Implement rate limiting for authentication and sensitive state-changing endpoints.
 5. Decide and implement the normalized RUCU hierarchy (faculty, programme, course and campus) without breaking existing course/group data.
