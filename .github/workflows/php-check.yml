@@ -28,3 +28,9 @@ jobs:
 
       - name: Run matching engine unit tests
         run: php backend/tests/MatchingServiceTest.php
+
+      - name: Validate frontend JavaScript syntax
+        run: node --check backend/public/assets/js/app.js
+
+      - name: Verify local Bootstrap version
+        run: grep -q "Bootstrap v5.0.2" backend/public/assets/vendor/bootstrap-5.0.2.min.css && grep -q "Bootstrap v5.0.2" backend/public/assets/vendor/bootstrap-5.0.2.bundle.min.js
