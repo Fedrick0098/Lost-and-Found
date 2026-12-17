@@ -75,9 +75,16 @@ expectContract(
         && !str_contains($memberMatches, 'ownership_clue'),
     'Student match responses must not expose custody details or private ownership clues.'
 );
+$adminAttachmentGuard = <<<'SOURCE'
+$user['role'] !== 'admin'
+SOURCE;
+$legacyOfficerAttachmentGuard = <<<'SOURCE'
+$user['role'] !== 'officer'
+SOURCE;
+
 expectContract(
-    str_contains($attachments, "$user['role'] !== 'admin'")
-        && !str_contains($attachments, "$user['role'] !== 'officer'"),
+    str_contains($attachments, $adminAttachmentGuard)
+        && !str_contains($attachments, $legacyOfficerAttachmentGuard),
     'Admin users must be able to inspect report attachments during ownership verification.'
 );
 
