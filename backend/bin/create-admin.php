@@ -8,8 +8,6 @@ if (PHP_SAPI !== 'cli') {
     exit("Not found.\n");
 }
 
-require_once __DIR__ . '/../config/database.php';
-
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/../config/database.php';
 
