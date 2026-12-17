@@ -93,7 +93,7 @@ final class ReportController
         }
 
         $categoryStatement = $pdo->prepare(
-            'SELECT id FROM item_categories WHERE id = :id AND is_active = 1 LIMIT 1'
+            'SELECT id FROM item_categories WHERE id = :id AND is_active = 1 LIMIT 1"
         );
         $categoryStatement->execute(['id' => $categoryId]);
 
@@ -200,7 +200,7 @@ final class ReportController
     public static function mine(PDO $pdo, array $user): void
     {
         $statement = $pdo->prepare(
-            'SELECT r.id, r.reference_code, r.report_type, r.item_name,
+            "SELECT r.id, r.reference_code, r.report_type, r.item_name,
                     r.description, r.colour, r.brand_model, r.incident_date,
                     r.approximate_time, r.location, r.custody_location,
                     r.status, r.created_at, c.name AS category,
