@@ -225,4 +225,23 @@ check('Completed handover marks the Finder report as returned', () => {
   assert.equal(JSON.stringify(report ?? {}).includes('Lost-and-Found Office'), false);
 });
 
+const throttledLogin = new ApiSession('throttled-login');
+await throttledLogin.initializeCsrf();
+for (let attempt = 0; attempt < 6; attempt += 1) {
+  const denied = await throttledLogin.request('POST', '/api/auth/login', {
+    email: `invalid-${attempt}@http-e2e.test`,
+    password: 'Incorrect-Password-2026!',
+  });
+  assert.equal(denied.status, 401, `Invalid credentials should remain a normal denial before the limit: ${denied.status}`);
+}
+const rateLimitedLogin = await throttledLogin.request('POST', '/api/auth/login', {
+  email: 'rate-limited@http-e2e.test',
+  password: 'Incorrect-Password-2026!',
+});
+check('Login attempts are rate-limited and return HTTP 429 with Retry-After', () => {
+  assert.equal(rateLimitedLogin.status, 429);
+  assert.ok(Number(rateLimitedLogin.headers.get('retry-after')) > 0);
+  assert.ok(rateLimitedLogin.payload?.data?.retry_after > 0);
+});
+
 process.stdout.write(`HTTP workflow E2E passed: ${checks.length} checks.\n`);
