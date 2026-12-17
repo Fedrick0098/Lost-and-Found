@@ -133,6 +133,27 @@ Text similarity uses normalized word overlap. Suggestions scoring at least 30/10
 This first version is intentionally explainable and rule-based. It is not machine learning, and the score/threshold should be evaluated against real, reviewed university cases before being treated as a reliable measure.
 
 
+## Ownership Claims and Handover API
+
+A claim may be opened only by the signed-in owner of the lost-item report connected to a suggested match. The server checks this ownership; the client cannot choose another claimant. Only one active claim is allowed for a match.
+
+Student/member endpoints:
+
+- `POST /api/claims` — accepts `match_id` and an optional `message`. Requires an active account and CSRF token.
+- `GET /api/claims/mine` — lists claims submitted by the signed-in member, including their current decision and match references.
+
+Officer endpoints (active Officer role required):
+
+- `GET /api/officer/claims` — lists claims. Optional `status` filter: `pending`, `more_information_required`, `approved`, or `rejected`.
+- `GET /api/officer/claims/{id}` — opens the claim, both report summaries, match reasons, claimant contact details, and the confidential ownership clue for verification.
+- `PATCH /api/officer/claims/{id}/decision` — accepts `status` as `approved`, `rejected`, or `more_information_required`; rejection and requests for more information require `decision_reason`.
+- `POST /api/officer/claims/{id}/handover` — accepts optional `notes`. Available only after the claim has been approved.
+
+All state-changing claim and handover requests require `X-CSRF-Token`. Decisions and handovers are saved with case activity history. Claim decisions create an in-app notification for the claimant; opening a claim creates an in-app notification for active Officers.
+
+Approving a claim does not close the case. The Officer must record the actual handover. Only then does the system create a unique handover record, mark both reports as `returned`, confirm the match, and notify the claimant. A rejected claim dismisses that match and returns both reports from `claim_pending` to `under_review`. A match score or claim message alone is never treated as proof of ownership.
+
+
 ## Officer Review API
 
 An administrator first approves a user account, then assigns the `officer` role through the administrator-only role endpoint. Role changes are recorded in the administrator audit log. The public registration endpoint cannot create Officer or Administrator accounts.
