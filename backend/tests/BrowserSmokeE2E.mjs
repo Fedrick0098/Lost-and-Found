@@ -150,7 +150,13 @@ try {
   ];
   for (const [tab, title] of studentScreens) {
     await openMobileNav(mobile, tab);
-    await mobile.getByRole('heading', { name: title }).waitFor({ timeout: 10000 });
+    try {
+      await mobile.getByRole('heading', { name: title }).waitFor({ timeout: 10000 });
+    } catch (error) {
+      const screen = await mobile.locator('#main-content').innerText().catch(() => '(main content unavailable)');
+      throw new Error('Student screen "' + tab + '" did not render expected heading "' + title +
+        '". Current screen: ' + screen);
+    }
     check('Student can open ' + tab + ' screen on mobile', true);
   }
   await openMobileNav(mobile, 'groups');
