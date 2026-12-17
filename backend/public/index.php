@@ -27,7 +27,9 @@ require_once __DIR__ . '/../src/Security/AuthGuard.php';
 require_once __DIR__ . '/../src/Security/RateLimiter.php';
 require_once __DIR__ . '/../src/Admin/AdminController.php';
 require_once __DIR__ . '/../src/Security/SecretEncryption.php';
+require_once __DIR__ . '/../src/Matching/MatchingSettings.php';
 require_once __DIR__ . '/../src/Matching/MatchingService.php';
+require_once __DIR__ . '/../src/Matching/MatchingSettingsController.php';
 require_once __DIR__ . '/../src/Reports/ReportController.php';
 require_once __DIR__ . '/../src/Reports/ReportAttachmentController.php';
 require_once __DIR__ . '/../src/Officer/OfficerController.php';
@@ -219,9 +221,11 @@ $adminRoleMatch = preg_match('#^/api/admin/users/([1-9][0-9]*)/role$#', $path, $
 $isPendingUsersRoute = $path === '/api/admin/users/pending';
 $isAdminOfficersRoute = false;
 $isAdminActivityRoute = $path === '/api/admin/activity';
-$isAdminReadRoute = $isPendingUsersRoute || $isAdminOfficersRoute || $isAdminActivityRoute;
+$isMatchingSettingsRoute = $path === '/api/admin/settings/matching';
+$isAdminReadRoute = $isPendingUsersRoute || $isAdminOfficersRoute || $isAdminActivityRoute
+    || ($isMatchingSettingsRoute && $method === 'GET');
 
-if ($isAdminReadRoute || $adminStatusMatch || $adminRoleMatch) {
+if ($isAdminReadRoute || $adminStatusMatch || $adminRoleMatch || $isMatchingSettingsRoute) {
     $requiredMethod = $isAdminReadRoute ? 'GET' : 'PATCH';
 
     if ($method !== $requiredMethod) {
@@ -245,7 +249,16 @@ if ($isAdminReadRoute || $adminStatusMatch || $adminRoleMatch) {
         $pdo = require __DIR__ . '/../config/database.php';
         $admin = AuthGuard::requireRole($pdo, ['admin']);
         if ($method !== 'GET') {
-            $applyRateLimit($pdo, 'admin-user-write', 30, 3600, (int) $admin['id']);
+            $scope = $isMatchingSettingsRoute ? 'admin-settings-write' : 'admin-user-write';
+            $applyRateLimit($pdo, $scope, 30, 3600, (int) $admin['id']);
+        }
+
+        if ($isMatchingSettingsRoute && $method === 'GET') {
+            MatchingSettingsController::show($pdo);
+        }
+
+        if ($isMatchingSettingsRoute) {
+            MatchingSettingsController::update($pdo, (int) $admin['id'], Request::json());
         }
 
         if ($isPendingUsersRoute) {
