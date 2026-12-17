@@ -44,6 +44,11 @@ final class AuthGuard
             ], 401);
         }
 
+        // Legacy Officer accounts are treated as Admin; the migration also consolidates their database role.
+        if ($user['role'] === 'officer') {
+            $user['role'] = 'admin';
+        }
+
         if (!in_array($user['role'], $allowedRoles, true)) {
             JsonResponse::send([
                 'success' => false,
