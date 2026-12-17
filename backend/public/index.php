@@ -108,7 +108,7 @@ if (PHP_SAPI === 'cli-server' && $method === 'GET') {
     }
 }
 
-if (str_starts_with($path, '/api/groups') || str_starts_with($path, '/api/courses') || str_starts_with($path, '/api/announcements') || str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || str_starts_with($path, '/api/notifications') || str_starts_with($path, '/api/matches') || $path === '/api/reports') {
+if (str_starts_with($path, '/api/groups') || $path === '/api/courses' || str_starts_with($path, '/api/announcements') || str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || str_starts_with($path, '/api/notifications') || str_starts_with($path, '/api/matches') || $path === '/api/reports') {
     SessionManager::start();
 }
 
