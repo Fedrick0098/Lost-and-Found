@@ -91,10 +91,21 @@ try {
   await adminPage.getByRole('button', { name: 'Groups za mfumo' }).click();
   await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
   check('Admin can navigate to centralized groups screen', true);
+  const browserErrors = [];
+  adminPage.on('pageerror', (error) => browserErrors.push(error.message));
+  adminPage.on('console', (message) => {
+    if (message.type() === 'error') browserErrors.push(message.text());
+  });
   await adminPage.getByRole('button', { name: 'Mipangilio ya matching' }).click();
+  try {
+    await adminPage.locator('#matching-settings-form').waitFor({ state: 'visible', timeout: 10000 });
+  } catch (error) {
+    const screen = await adminPage.locator('#main-content').innerText().catch(() => '(main content unavailable)');
+    throw new Error('Matching Engine settings did not load. Screen: ' + screen +
+      ' Browser errors: ' + browserErrors.join(' | '));
+  }
   await adminPage.getByRole('heading', { name: 'Mipangilio ya Matching Engine' }).waitFor();
   check('Admin can open Matching Engine configuration',
-    await adminPage.locator('#matching-settings-form').isVisible() &&
     await adminPage.locator('#matching-weight-item_name').inputValue() === '20');
   await adminPage.locator('[data-theme-choice="dark"]').click();
   check('signed-in Admin can switch theme', await adminPage.locator('body').getAttribute('data-theme') === 'dark');
