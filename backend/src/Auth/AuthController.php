@@ -24,10 +24,22 @@ final class AuthController
      */
     public static function register(PDO $pdo, array $input): void
     {
-        $fullName = trim((string) ($input['full_name'] ?? ''));
-        $email = strtolower(trim((string) ($input['email'] ?? '')));
-        $password = $input['password'] ?? '';
-        $phone = trim((string) ($input['phone'] ?? ''));
+        $fullNameInput = $input['full_name'] ?? null;
+        $emailInput = $input['email'] ?? null;
+        $password = $input['password'] ?? null;
+        $phoneInput = $input['phone'] ?? '';
+
+        if (!is_string($fullNameInput) || !is_string($emailInput)
+            || !is_string($password) || !is_string($phoneInput)) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Taarifa ulizotuma haziko kwenye muundo sahihi.',
+            ], 422);
+        }
+
+        $fullName = trim($fullNameInput);
+        $email = strtolower(trim($emailInput));
+        $phone = trim($phoneInput);
 
         $nameLength = function_exists('mb_strlen') ? mb_strlen($fullName, 'UTF-8') : strlen($fullName);
 
@@ -115,10 +127,19 @@ final class AuthController
      */
     public static function login(PDO $pdo, array $input): void
     {
-        $email = strtolower(trim((string) ($input['email'] ?? '')));
-        $password = $input['password'] ?? '';
+        $emailInput = $input['email'] ?? null;
+        $password = $input['password'] ?? null;
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !is_string($password) || $password === '') {
+        if (!is_string($emailInput) || !is_string($password)) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Barua pepe au nenosiri si sahihi.',
+            ], 401);
+        }
+
+        $email = strtolower(trim($emailInput));
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
             JsonResponse::send([
                 'success' => false,
                 'message' => 'Barua pepe au nenosiri si sahihi.',
