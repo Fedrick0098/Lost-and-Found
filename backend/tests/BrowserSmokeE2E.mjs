@@ -103,6 +103,28 @@ try {
   check('Student can submit a lost report successfully through the mobile browser UI',
     await mobile.locator('.data-card').filter({ has: mobile.getByRole('heading', { name: browserReportName }) }).isVisible());
 
+  const studentScreens = [
+    ['matches', 'Vitu vinavyoweza kufanana'],
+    ['groups', 'Groups za chuo'],
+    ['claims', 'Claims zangu'],
+    ['announcements', 'Matangazo ya chuo'],
+    ['notifications', 'Taarifa zako'],
+  ];
+  for (const [tab, title] of studentScreens) {
+    await openMobileNav(mobile, tab);
+    await mobile.getByRole('heading', { name: title }).waitFor({ timeout: 10000 });
+    check('Student can open ' + tab + ' screen on mobile', true);
+  }
+  await openMobileNav(mobile, 'groups');
+  const firstStudentGroup = mobile.locator('[data-action="open-platform-group"]').first();
+  if (await firstStudentGroup.count()) {
+    await firstStudentGroup.click();
+    await mobile.locator('.alert-info').waitFor({ state: 'visible' });
+    check('Student can open a centralized group feed on mobile', true);
+    await mobile.getByRole('button', { name: 'Rudi kwenye groups' }).click();
+    await mobile.getByRole('heading', { name: 'Groups za chuo' }).waitFor();
+  }
+
   const dashboardOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   check('Student dashboard fits a 390px mobile viewport without horizontal overflow', !dashboardOverflow);
 
