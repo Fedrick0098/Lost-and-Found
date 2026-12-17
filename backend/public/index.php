@@ -13,6 +13,7 @@ use App\Officer\MatchController;
 use App\Claims\ClaimController;
 use App\Officer\OfficerClaimController;
 use App\Notifications\NotificationController;
+use App\Matching\MemberMatchController;
 
 require_once __DIR__ . '/../src/Http/JsonResponse.php';
 require_once __DIR__ . '/../src/Http/Request.php';
@@ -27,6 +28,7 @@ require_once __DIR__ . '/../src/Officer/MatchController.php';
 require_once __DIR__ . '/../src/Claims/ClaimController.php';
 require_once __DIR__ . '/../src/Officer/OfficerClaimController.php';
 require_once __DIR__ . '/../src/Notifications/NotificationController.php';
+require_once __DIR__ . '/../src/Matching/MemberMatchController.php';
 
 header('X-Content-Type-Options: nosniff');
 
@@ -38,7 +40,7 @@ if ($path === '') {
     $path = '/';
 }
 
-if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || str_starts_with($path, '/api/notifications') || $path === '/api/reports') {
+if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || str_starts_with($path, '/api/notifications') || str_starts_with($path, '/api/matches') || $path === '/api/reports') {
     SessionManager::start();
 }
 
@@ -458,6 +460,30 @@ if ($notificationsRoute || $notificationsReadAllRoute || $notificationReadMatch)
         JsonResponse::send([
             'success' => false,
             'message' => 'Huduma ya notifications haipatikani kwa sasa.',
+        ], 503);
+    }
+}
+
+
+if ($path === '/api/matches/mine') {
+    if ($method !== 'GET') {
+        header('Allow: GET');
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Method not allowed.',
+        ], 405);
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $user = AuthGuard::requireRole($pdo, ['student']);
+        MemberMatchController::mine($pdo, (int) $user['id']);
+    } catch (Throwable $exception) {
+        error_log('Member match request failed: ' . $exception->getMessage());
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Orodha ya match haipatikani kwa sasa.',
         ], 503);
     }
 }
