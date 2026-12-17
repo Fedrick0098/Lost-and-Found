@@ -507,6 +507,27 @@ if ($officerClaimsRoute || $officerClaimShow || $officerClaimDecision || $office
 
 
 
+
+if ($path === '/api/admin/whatsapp/reports') {
+    if ($method !== 'GET') {
+        header('Allow: GET');
+        JsonResponse::send(['success' => false, 'message' => 'Method not allowed.'], 405);
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        AuthGuard::requireRole($pdo, ['admin']);
+        CommunicationController::whatsappReports($pdo);
+    } catch (Throwable $exception) {
+        error_log('Admin WhatsApp report feed failed: ' . $exception->getMessage());
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Orodha ya taarifa za WhatsApp haipatikani kwa sasa.',
+        ], 503);
+    }
+}
+
 $coursesRoute = $path === '/api/courses';
 if ($coursesRoute) {
     if (!in_array($method, ['GET', 'POST'], true)) {
