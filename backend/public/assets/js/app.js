@@ -1555,5 +1555,6 @@
         : files.length + ' picha zimechaguliwa.';
     }
   });
+  translateInterface(app);
   boot();
 })();
