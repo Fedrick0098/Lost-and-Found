@@ -471,7 +471,7 @@ if ($officerClaimsRoute || $officerClaimShow || $officerClaimDecision || $office
     try {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
-        $officer = AuthGuard::requireRole($pdo, ['officer']);
+        $officer = AuthGuard::requireRole($pdo, ['admin']);
 
         if ($officerClaimsRoute) {
             OfficerClaimController::index($pdo);
