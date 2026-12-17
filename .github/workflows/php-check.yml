@@ -25,3 +25,6 @@ jobs:
 
       - name: Validate PHP syntax
         run: find backend -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Run matching engine unit tests
+        run: php backend/tests/MatchingServiceTest.php
