@@ -624,7 +624,11 @@
       await loadOfficerTab(tab);
       return;
     }
-    if (tab === 'overview' || tab === 'pending') {
+    if (tab === 'overview') {
+      await loadOfficerTab('overview');
+      return;
+    }
+    if (tab === 'pending') {
       const data = await api('/api/admin/users/pending');
       main.innerHTML = heading('Usimamizi wa akaunti', 'Idhinisha akaunti mpya za wanafunzi.') +
         (data.users.length ? data.users.map((user) =>
