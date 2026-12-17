@@ -101,6 +101,10 @@
 
   function renderAuth(mode = 'login') {
     state.user = null;
+    const registerFields = mode === 'register'
+      ? '<div class="mb-3"><label class="form-label" for="full-name">Jina kamili</label><input class="form-control" id="full-name" name="full_name" autocomplete="name" required minlength="2" maxlength="150"></div>' +
+        '<div class="mb-3"><label class="form-label" for="phone">Namba ya simu (hiari)</label><input class="form-control" id="phone" name="phone" autocomplete="tel" maxlength="30"></div>'
+      : '';
     app.innerHTML = `
       <div class="auth-layout">
         <aside class="auth-aside">
@@ -126,10 +130,7 @@
               <button type="button" data-action="auth-mode" data-mode="register" class="${mode === 'register' ? 'active' : ''}">Jisajili</button>
             </div>
             <form id="auth-form" novalidate>
-              ${mode === 'register' ? '
-                <div class="mb-3"><label class="form-label" for="full-name">Jina kamili</label><input class="form-control" id="full-name" name="full_name" autocomplete="name" required minlength="2" maxlength="150"></div>
-                <div class="mb-3"><label class="form-label" for="phone">Namba ya simu (hiari)</label><input class="form-control" id="phone" name="phone" autocomplete="tel" maxlength="30"></div>
-              ' : ''}
+              ${registerFields}
               <div class="mb-3"><label class="form-label" for="email">Barua pepe</label><input class="form-control" id="email" name="email" type="email" autocomplete="email" required maxlength="190"></div>
               <div class="mb-3"><label class="form-label" for="password">Nenosiri</label><input class="form-control" id="password" name="password" type="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" required minlength="8" maxlength="72"></div>
               <button class="btn btn-success w-100 py-2 mt-2" type="submit">${mode === 'login' ? 'Ingia kwenye akaunti' : 'Tuma usajili'}</button>
