@@ -16,6 +16,7 @@ use App\Officer\OfficerClaimController;
 use App\Notifications\NotificationController;
 use App\Communications\CommunicationController;
 use App\Matching\MemberMatchController;
+use App\Groups\PlatformGroupController;
 
 require_once __DIR__ . '/../src/Http/JsonResponse.php';
 require_once __DIR__ . '/../src/Http/Request.php';
