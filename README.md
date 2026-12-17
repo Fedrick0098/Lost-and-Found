@@ -1,6 +1,6 @@
 # University Lost-and-Found Items Management System
 
-A responsive, centralized platform for reporting lost and found items, identifying possible matches, notifying users, verifying ownership through an authorized Lost-and-Found Officer, and recording item handovers.
+A responsive, centralized platform for reporting lost and found items, identifying possible matches, notifying users, verifying ownership through the authorized Admin (who performs the Lost-and-Found Officer duties), and recording item handovers.
 
 ## Technology direction
 
@@ -76,7 +76,7 @@ This endpoint is a connectivity check only; it does not replace application-leve
 
 ## Security note
 
-Never expose private ownership clues in public reports, search results, notifications, or ordinary user API responses. Store the clue separately and protect it with encryption and officer-only authorization in the application layer.
+Never expose private ownership clues in public reports, search results, notifications, or ordinary user API responses. Store the clue separately and protect it with encryption and Admin-only authorization in the application layer.
 
 
 ## Authentication API
@@ -135,26 +135,26 @@ Set the generated value as `APP_OWNERSHIP_ENCRYPTION_KEY` in the server environm
 
 The report request accepts `report_type` (`lost` or `found`), `category_id`, `item_name`, `description`, `incident_date` (YYYY-MM-DD), and `location`. Optional attributes are `colour`, `brand_model`, `distinctive_features`, and `approximate_time`. A lost report must include `ownership_clue`; a found report must include `custody_location`.
 
-Optional report images can be uploaded through the report attachment endpoint after report creation. JPG, PNG, and WEBP are accepted up to 5 MB each; no more than three attachments are accepted per report. The PHP `fileinfo` extension must be enabled. For a 5 MB upload limit, configure PHP with `upload_max_filesize=5M` and `post_max_size=6M` (then restart Apache/PHP). Files are stored under `backend/storage/report-attachments`, outside the public document root, and served only through the authenticated attachment route. The report owner and authorized Officers can view them; a member can also view a found-report image when that report is a possible match linked to their own lost report. Ensure the PHP process can write to `backend/storage` and keep that directory in persistent backups.
+Optional report images can be uploaded through the report attachment endpoint after report creation. JPG, PNG, and WEBP are accepted up to 5 MB each; no more than three attachments are accepted per report. The PHP `fileinfo` extension must be enabled. For a 5 MB upload limit, configure PHP with `upload_max_filesize=5M` and `post_max_size=6M` (then restart Apache/PHP). Files are stored under `backend/storage/report-attachments`, outside the public document root, and served only through the authenticated attachment route. The report owner and active Admins can view them; a Student can also view a found-report image when that report is a possible match linked to their own lost report. Ensure the PHP process can write to `backend/storage` and keep that directory in persistent backups.
 
-Ownership clues are encrypted with libsodium before they are stored in `private_ownership_clues`. They are not included in report creation responses or the user's report list. The report-detail endpoint exposes the clue only to an authenticated, active Officer.
-Reports may include one optional image uploaded after the report record is created. The attachment endpoint accepts JPG, PNG, or WEBP images up to 5 MB, verifies the actual image MIME type, and stores files under `backend/storage/report-attachments` rather than the public web root. Direct web access to `backend/storage` is denied. The report owner and authorized Officers can view the attachment through the authenticated image endpoint. Ensure the PHP `fileinfo` extension is enabled and that the application process can write to `backend/storage`.
+Ownership clues are encrypted with libsodium before they are stored in `private_ownership_clues`. They are not included in report creation responses or the user's report list. The Admin-only report-detail endpoint exposes the clue only to an authenticated, active Admin.
+Reports may include one optional image uploaded after the report record is created. The attachment endpoint accepts JPG, PNG, or WEBP images up to 5 MB, verifies the actual image MIME type, and stores files under `backend/storage/report-attachments` rather than the public web root. Direct web access to `backend/storage` is denied. The report owner and active Admins can view the attachment through the authenticated image endpoint. Ensure the PHP `fileinfo` extension is enabled and that the application process can write to `backend/storage`.
 
 
 ## Matching Engine
 
-When a new report is submitted, the backend searches for opposite-type reports in the same category and within a 30-day date window. It evaluates non-secret attributes using a deterministic weighted score:
+When a new report is submitted, the backend searches for opposite-type reports in the same category and within a 90-day date window on either side of the incident date. It evaluates non-secret attributes using a deterministic weighted score:
 
 - Category: 5 points (a category mismatch is rejected).
 - Item name: 20; brand/model: 15; colour: 10.
 - Distinctive features: 15; description: 10; location: 10.
 - Incident date: up to 10; approximate time: up to 5.
 
-Text similarity uses normalized word overlap. Suggestions scoring at least 30/100 are saved in `matches` with short, non-sensitive reasons. Candidate search is limited to 100 records per submitted report. A unique lost/found pair prevents duplicate records; existing Officer review decisions are preserved when a pair is encountered again.
+Text similarity uses bilingual Swahili/English normalization, synonym mapping, Dice overlap, and containment. Suggestions scoring at least 30/100 are saved in `matches` with short, non-sensitive reasons. Candidate search is limited to 200 records per submitted report. A unique lost/found pair prevents duplicate records; existing Admin review decisions are preserved when a pair is encountered again.
 
-- `GET /api/officer/matches` — lists pending possible matches, highest score first, with pagination. Requires an active Officer session.
+- `GET /api/officer/matches` — lists pending possible matches, highest score first, with pagination. Requires an active Admin session (the legacy `/api/officer/` route prefix is retained).
 - `GET /api/matches/mine` — lists possible matches connected only to the signed-in student's own lost-item reports. It returns non-secret match details and never returns ownership clues.
-- The matching engine never reads or uses `private_ownership_clues`. A score is only a lead for Officer review, not proof of ownership.
+- The matching engine never reads or uses `private_ownership_clues`. A score is only a lead for Admin review, not proof of ownership.
 - Matching errors are logged without blocking a user from submitting a report.
 
 This first version is intentionally explainable and rule-based. It is not machine learning, and the score/threshold should be evaluated against real, reviewed university cases before being treated as a reliable measure.
@@ -162,24 +162,24 @@ This first version is intentionally explainable and rule-based. It is not machin
 
 ## Ownership Claims and Handover API
 
-A claim may be opened only by the signed-in owner of the lost-item report connected to a suggested match. The server checks this ownership; the client cannot choose another claimant. Only one active claim is allowed for a match.
+A claim may be opened only by the signed-in owner of the lost-item report after an Admin has confirmed the possible match. The server checks this ownership and confirmed-match state; the client cannot choose another claimant. Only one active claim is allowed for a match.
 
 Student/member endpoints:
 
 - `POST /api/claims` — accepts `match_id` and an optional `message`. Requires an active account and CSRF token.
 - `GET /api/claims/mine` — lists claims submitted by the signed-in member, including their current decision and match references.
-- `PATCH /api/claims/{id}/response` — accepts a new `message` after an Officer requests more information; only the original claimant may respond.
+- `PATCH /api/claims/{id}/response` — accepts a new `message` after an Admin requests more information; only the original claimant may respond.
 
-Officer endpoints (active Officer role required):
+Admin endpoints (active Admin role required; legacy `/api/officer/` route prefix retained):
 
 - `GET /api/officer/claims` — lists claims. Optional `status` filter: `pending`, `more_information_required`, `approved`, or `rejected`.
 - `GET /api/officer/claims/{id}` — opens the claim, both report summaries, match reasons, claimant contact details, and the confidential ownership clue for verification.
 - `PATCH /api/officer/claims/{id}/decision` — accepts `status` as `approved`, `rejected`, or `more_information_required`; rejection and requests for more information require `decision_reason`.
 - `POST /api/officer/claims/{id}/handover` — accepts optional `notes`. Available only after the claim has been approved.
 
-All state-changing claim and handover requests require `X-CSRF-Token`. Decisions and handovers are saved with case activity history. Claim decisions create an in-app notification for the claimant; opening a claim creates an in-app notification for active Officers.
+All state-changing claim and handover requests require `X-CSRF-Token`. Decisions and handovers are saved with case activity history. Claim decisions create an in-app notification for the claimant; claim submission and claimant responses create in-app notifications for active Admins.
 
-Approving a claim does not close the case. The Officer must record the actual handover. Only then does the system create a unique handover record, mark both reports as `returned`, confirm the match, and notify the claimant. A rejected claim dismisses that match and returns both reports from `claim_pending` to `under_review`. A match score or claim message alone is never treated as proof of ownership.
+Approving a claim does not close the case. The Admin must record the actual handover. Only then does the system create a unique handover record, mark both reports as `returned`, confirm the match, and notify the claimant. A rejected claim dismisses that match and returns both reports from `claim_pending` to `under_review`. A match score or claim message alone is never treated as proof of ownership.
 
 
 ## Frontend screens
@@ -187,11 +187,11 @@ Approving a claim does not close the case. The Officer must record the actual ha
 The first responsive Swahili frontend is available at the application root:
 
 - Student: overview, own reports, report submission, own possible matches, claims, and notifications.
-- Officer: report review, possible matches, claim review, confidential ownership-clue inspection, claim decisions, and handover recording.
-- Administrator: pending account approval, with the option to activate an account as a Student or Officer.
+- Admin: report review, possible matches, claim review, confidential ownership-clue and custody inspection, claim decisions, handover recording, user management, internal group management, and audit review.
+- Registration creates Student accounts only. Admin accounts are provisioned through the protected CLI bootstrap workflow; there is no separate Officer role or dashboard.
 - Authentication: registration and login; new accounts remain pending until an Administrator approves them.
 
-The student match list is served by `GET /api/matches/mine`. It only returns matches whose lost-item report belongs to the authenticated Student. The Officer-only match endpoint remains separate.
+The student match list is served by `GET /api/matches/mine`. It only returns matches whose lost-item report belongs to the authenticated Student. The Admin-only match endpoint remains separate (under the legacy `/api/officer/` path).
 
 ## In-app Notifications API
 
@@ -204,12 +204,12 @@ Notifications are private to the signed-in account. The API never returns notifi
 Both PATCH endpoints require the session CSRF token in `X-CSRF-Token`. Notification listing supports `page=1` and returns 20 records per page.
 
 
-## Officer Review API
+## Admin Review API (legacy route prefix)
 
-An administrator first approves a user account, then assigns the `officer` role through the administrator-only role endpoint. Role changes are recorded in the administrator audit log. The public registration endpoint cannot create Officer or Administrator accounts.
+All routes below require the `admin` role despite the historical `/api/officer/` URL prefix. The system has two application roles: `student` and `admin`; the Admin also performs Lost-and-Found Officer verification duties. Public registration cannot create Admin accounts.
 
 - `GET /api/officer/reports` — lists reports with pagination. Optional query parameters: `type=lost|found`, `status=...`, and `page=1`.
-- `GET /api/officer/reports/{id}` — opens one report and its confidential ownership clue. This endpoint is restricted to active Officers and is not available to students.
+- `GET /api/officer/reports/{id}` — opens one report and its confidential ownership clue. This endpoint is restricted to active Admins and is not available to Students.
 - `PATCH /api/officer/reports/{id}/status` — updates a report's review status and records the change in case activity history. Requires the CSRF header.
 
 The Officer report-status endpoint supports review states such as `under_review`, `possible_match`, and `verification_required`. It deliberately does not allow this endpoint to set `approved_for_handover` or `returned`; claim approval and actual handover are handled only through the dedicated claim workflow. A status transition must follow the allowed transition map in the backend.
