@@ -133,7 +133,7 @@ final class ReportAttachmentController
         ]);
         $row = $query->fetch();
         if (!$row || ((int) $row['user_id'] !== (int) $user['id']
-            && $user['role'] !== 'officer' && !(bool) $row['matched_member_access'])) {
+            && $user['role'] !== 'admin' && !(bool) $row['matched_member_access'])) {
             JsonResponse::send(['success' => false, 'message' => 'Picha haipo au huna ruhusa ya kuiona.'], 404);
         }
 
