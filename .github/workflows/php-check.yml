@@ -1,0 +1,27 @@
+name: PHP checks
+
+on:
+  push:
+    branches:
+      - main
+      - feat/project-foundation
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax:
+    name: PHP syntax validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.0'
+          extensions: mbstring, pdo_mysql
+
+      - name: Validate PHP syntax
+        run: find backend -type f -name '*.php' -print0 | xargs -0 -n1 php -l
