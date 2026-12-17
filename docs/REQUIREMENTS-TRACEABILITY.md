@@ -74,7 +74,7 @@ The legacy `/api/officer/` route prefix remains in the code for compatibility, b
 | Matching across groups | MatchingService searches the central reports table without group/course filters | Present in source |
 | WhatsApp announcements | Public-safe share composer and Admin confirmation log | Partial by design; not automatic delivery |
 | In-app notifications | User-scoped notification listing and read endpoints | Present in source |
-| Responsive web UI and mobile application form | Responsive web UI and installable PWA | Present in source; API-level workflow tested, but visual browser/device acceptance remains pending |
+| Responsive web UI and mobile application form | Responsive web UI and installable PWA; native Android app is a planned follow-up using the same API/database | PWA present; Android app not yet implemented; browser/device acceptance pending |
 | Free-first technology direction | PHP, MySQL, local Bootstrap, in-app notifications and optional integrations | Aligned; zero-cost hosting is not yet verified |
 | Search and filtering | Admin report list and group/report views include filtering paths | Needs focused Student/Admin browser acceptance tests |
 | Reliability, availability and fault tolerance | Database health endpoint; matching errors do not block report creation; external channels are optional | Partial; failure/recovery tests pending |
@@ -84,14 +84,14 @@ The legacy `/api/officer/` route prefix remains in the code for compatibility, b
 These are the remaining items that must not be described as completed:
 
 1. **University structure is only partially normalized.** The schema has a `courses` table with a text `faculty` field, but it does not yet model campuses, faculties and programmes as separate related entities. Internal groups currently target a course or the university.
-2. **Matching configuration is hard-coded.** Candidate window, candidate limit, minimum score and scoring weights are constants in MatchingService. The document asks for a configurable scoring mechanism; configuration through a safe settings layer is still needed.
+2. **Matching configuration is now Admin-managed in source.** Thresholds and weights are stored as validated JSON in `system_settings`; Admin-only GET/PATCH routes and the dashboard form are present. Weights must total 100%, candidate window is bounded to 1–365 days, and candidate limit to 1–500. CI verification is pending.
 3. **Rate limiting is implemented for core sensitive API writes.** MySQL-backed fixed windows now cover login (30/IP/15 min), registration (20/IP/hour), report creation (20/user+IP/hour), report updates (30/user+IP/hour), attachment uploads (10/user+IP/hour), claims (5/user+IP/hour), claim responses (10/user+IP/hour), and Admin review, user, group, communication and notification writes. HTTP login throttling and MySQL bucket expiry/reset are covered by CI. Remaining work is tuning limits against real RUCU traffic and deciding trusted-proxy handling for hosted deployments.
 4. **Database-backed and HTTP integration coverage is now present but bounded.** CI loads the canonical schema into a disposable MySQL 8 service, runs the production MatchingService, and verifies persisted match notifications, claim states, Student response, Admin approval and handover. The HTTP suite exercises the actual PHP front controller and checks registration, login, role boundaries, CSRF rejection, lost/found report submission, matching, Admin review, claim, more-information response, approval and handover. It currently contains 26 assertions/checks. It does not replace full browser/mobile UI testing or test every API endpoint.
-5. **No full browser end-to-end suite yet.** The API workflow is exercised through the PHP HTTP server, but CI does not yet prove every visible button, mobile navigation, file upload, theme switching or Student/Admin journeys in a real browser.
+5. **Browser end-to-end verification is in progress.** Playwright tests now exercise the landing page, theme persistence, Student/Admin login and mobile navigation. The first run passed the landing/theme checks but exposed a test issue around the collapsed mobile sidebar; the test has been corrected and must pass CI before browser acceptance is claimed. File upload and every visible action still need broader coverage.
 6. **Backup and restore are not automated or tested.** Private attachment storage and encryption-key backup requirements are documented, but a repeatable backup/restore workflow still needs implementation and verification.
 7. **SMS is not integrated.** In-app notifications are implemented; SMS remains optional and requires a legitimate provider/API with confirmed cost and access.
 8. **WhatsApp delivery is not automatic.** The current safe workflow prepares a message and opens WhatsApp for manual group selection. The share log records Admin confirmation, not provider delivery.
-9. **PWA is not a native Android application.** It caches the application shell only. API-backed actions need network connectivity; native APK development is deliberately deferred until the web MVP is stable.
+9. **Native Android application is not implemented yet.** The current mobile deliverable is the PWA, which caches the app shell only; API-backed actions need network connectivity. A separate Android client is planned after the web/API workflow is stable and will reuse the same backend and database.
 10. **Zero-cost live deployment is not yet verified.** The repository has local run instructions and a static preview workflow, but this audit does not establish a live PHP + MySQL production deployment.
 
 ## 5. Corrections made during this audit
@@ -116,9 +116,10 @@ These are the remaining items that must not be described as completed:
 3. Add browser end-to-end tests for Student and Admin flows, including mobile viewport and every visible action.
 4. Tune the implemented rate limits with real campus traffic and configure trusted proxy handling before production hosting.
 5. Decide and implement the normalized RUCU hierarchy (faculty, programme, course and campus) without breaking existing course/group data.
-6. Move matching weights and thresholds into validated configuration while retaining safe defaults.
+6. Complete CI verification of the Admin-managed matching configuration and browser tests; expand browser coverage for file uploads and all visible actions.
 7. Add and test backup/restore procedures for MySQL, attachments and the ownership-encryption key.
 8. Verify a free-tier live deployment only after the full workflow and its operational constraints are tested.
+9. Build the native Android client against the stable shared API, without duplicating matching or case-management business logic.
 
 ## 7. Scope guard
 
