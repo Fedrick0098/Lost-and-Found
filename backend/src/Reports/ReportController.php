@@ -5,6 +5,7 @@ namespace App\Reports;
 
 use App\Http\JsonResponse;
 use App\Security\SecretEncryption;
+use App\Matching\MatchingService;
 use PDO;
 use Throwable;
 
