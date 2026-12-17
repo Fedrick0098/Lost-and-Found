@@ -219,7 +219,7 @@
             <div class="row g-3">
               <div class="col-md-4"><article class="landing-feature"><div class="landing-feature-icon">＋</div><h3>1. Toa taarifa</h3><p>Ripoti kitu ulichopoteza au ulichokipata kwa maelezo yanayosaidia kukitambua.</p></article></div>
               <div class="col-md-4"><article class="landing-feature"><div class="landing-feature-icon">⌕</div><h3>2. Pata ulinganifu</h3><p>Angalia mapendekezo ya vitu vinavyoweza kufanana na taarifa yako.</p></article></div>
-              <div class="col-md-4"><article class="landing-feature"><div class="landing-feature-icon">✓</div><h3>3. Hakiki na rejesha</h3><p>Officer huthibitisha umiliki kabla ya kitu kukabidhiwa kwa mhusika.</p></article></div>
+              <div class="col-md-4"><article class="landing-feature"><div class="landing-feature-icon">✓</div><h3>3. Hakiki na rejesha</h3><p>Msimamizi huthibitisha umiliki kabla ya kitu kukabidhiwa kwa mhusika.</p></article></div>
             </div>
           </section>
         </main>
@@ -244,7 +244,7 @@
             <div class="auth-points">
               <div class="auth-point"><span>✓</span><span>Ripoti na fuatilia kwa reference number.</span></div>
               <div class="auth-point"><span>✓</span><span>Pata taarifa za vitu vinavyoweza kufanana.</span></div>
-              <div class="auth-point"><span>✓</span><span>Uhakiki wa umiliki unasimamiwa na Officer.</span></div>
+              <div class="auth-point"><span>✓</span><span>Uhakiki wa umiliki unasimamiwa na msimamizi.</span></div>
             </div>
           </div>
           <footer class="small text-white-50">RUCU University · Lost & Found</footer>
@@ -286,12 +286,10 @@
   }
 
   function navItems() {
-    if (state.user.role === 'officer') return [
-      ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti'], ['matches', '◎', 'Possible matches'],
-      ['claims', '✓', 'Claims'], ['announcements', '▣', 'Matangazo'], ['notifications', '♧', 'Taarifa']
-    ];
     if (state.user.role === 'admin') return [
-      ['overview', '⌂', 'Muhtasari'], ['pending', '♙', 'Akaunti zinazosubiri'], ['officers', '◉', 'Maafisa'], ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya Admin'], ['notifications', '♧', 'Taarifa']
+      ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zote'], ['matches', '◎', 'Ulinganishaji'],
+      ['claims', '✓', 'Uhakiki wa madai'], ['pending', '♙', 'Akaunti zinazosubiri'],
+      ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya usimamizi'], ['notifications', '♧', 'Taarifa']
     ];
     return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zangu'], ['create', '+', 'Ripoti kitu'],
@@ -304,11 +302,11 @@
     app.innerHTML = `
       <header class="app-topbar"><div class="topbar-inner">
         <div class="brand-lockup"><div class="brand-symbol">LF</div><div><div class="brand-name">RUCU Lost & Found</div><div class="brand-subtitle">Mfumo wa vitu vilivyopotea na kupatikana</div></div></div>
-        <div class="topbar-actions">${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div>${state.user.role !== 'student' ? '<div class="text-secondary" style="font-size:.7rem">' + escapeHtml(roleNames[state.user.role] || state.user.role) + '</div>' : ''}</div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
+        <div class="topbar-actions">${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div>${state.user.role !== 'student' ? '<div class="text-secondary" style="font-size:.7rem">' + escapeHtml(state.user.role === 'admin' ? 'Msimamizi' : (roleNames[state.user.role] || state.user.role)) + '</div>' : ''}</div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
       </div></header>
       <div class="app-layout">
         <aside class="sidebar"><div class="sidebar-label">Menyu kuu</div><nav class="side-nav" id="side-nav"></nav>
-          <div class="sidebar-note">Taarifa za siri za umiliki hazionekani kwa watumiaji wa kawaida. Afisa ndiye anayezihakiki.</div>
+          <div class="sidebar-note">Taarifa za siri za umiliki hazionekani kwa watumiaji wa kawaida. Msimamizi ndiye anayezihakiki.</div>
         </aside>
         <main class="main-content" id="main-content" tabindex="-1"></main>
       </div>
@@ -334,7 +332,6 @@
     showLoading();
     try {
       if (state.user.role === 'student') await loadStudentTab(tab);
-      else if (state.user.role === 'officer') await loadOfficerTab(tab);
       else if (state.user.role === 'admin') await loadAdminTab(tab);
       else throw new Error('Aina ya akaunti haitambuliki.');
     } catch (error) {
@@ -374,7 +371,7 @@
     if (tab === 'matches') {
       const data = await api('/api/matches/mine');
       main.innerHTML = heading('Possible matches', 'Vitu vilivyopatikana vinavyoweza kufanana na ripoti zako za kupoteza.') +
-        '<div class="alert alert-info small">Alama ya kufanana ni pendekezo tu, si uthibitisho wa umiliki. Officer atahakiki claim yako.</div>' +
+        '<div class="alert alert-info small">Alama ya kufanana ni pendekezo tu, si uthibitisho wa umiliki. Msimamizi atahakiki claim yako.</div>' +
         (data.matches.length ? data.matches.map(memberMatchCard).join('') :
           emptyState('◎', 'Hakuna match kwa sasa', 'Mfumo utakuonyesha mapendekezo pale taarifa zinazofanana zitakapopatikana.'));
       return;
@@ -383,7 +380,7 @@
       const data = await api('/api/claims/mine');
       main.innerHTML = heading('Claims zangu', 'Fuatilia maombi yako ya kuthibitisha umiliki.') +
         (data.claims.length ? data.claims.map(claimCard).join('') :
-          emptyState('✓', 'Bado huna claim', 'Ukiwa na possible match, unaweza kuwasilisha claim kwa Officer.'));
+          emptyState('✓', 'Bado huna claim', 'Ukiwa na possible match, unaweza kuwasilisha claim kwa msimamizi.'));
       return;
     }
     if (tab === 'announcements') { await renderAnnouncements(); return; }
@@ -449,7 +446,7 @@
   async function renderReportForm(reportToEdit = null) {
     const main = document.getElementById('main-content');
     const data = await api('/api/reports/categories');
-    main.innerHTML = heading('Ripoti kitu', 'Jaza taarifa sahihi kadri unavyoweza. Taarifa za siri za umiliki zitaonekana kwa Officer pekee.') +
+    main.innerHTML = heading('Ripoti kitu', 'Jaza taarifa sahihi kadri unavyoweza. Taarifa za siri za umiliki zitaonekana kwa Msimamizi pekee.') +
       '<form id="report-form" class="panel" enctype="multipart/form-data"><input type="hidden" name="report_id" value="' + escapeHtml(reportToEdit?.id || '') + '"><div class="row g-3">' +
       '<div class="col-md-6"><label class="form-label" for="report-type">Aina ya ripoti</label><select class="form-select" id="report-type" name="report_type"><option value="lost">Nimepoteza kitu</option><option value="found">Nimepata kitu</option></select></div>' +
       '<div class="col-md-6"><label class="form-label" for="category-id">Aina ya kitu</label><select class="form-select" id="category-id" name="category_id" required><option value="">Chagua aina</option>' +
@@ -501,7 +498,7 @@
       ]);
       state.cache.unread = notifications.unread_count || 0;
       renderNav();
-      main.innerHTML = heading('Muhtasari wa Officer', 'Kagua ripoti, possible matches na madai ya umiliki.') +
+      main.innerHTML = heading('Muhtasari wa usimamizi', 'Kagua ripoti, possible matches na madai ya umiliki.') +
         '<div class="row g-3 mb-4">' + stat('Ripoti zote', reports.reports.length, '▤') +
         stat('Possible matches', matches.matches.length, '◎') + stat('Claims mpya', claims.claims.length, '✓') +
         stat('Hazijasomwa', notifications.unread_count || 0, '♧') + '</div>' +
@@ -519,7 +516,7 @@
     }
     if (tab === 'matches') {
       const data = await api('/api/officer/matches');
-      main.innerHTML = heading('Possible matches', 'Mapendekezo ya mfumo kwa ajili ya uchunguzi wa Officer.') +
+      main.innerHTML = heading('Possible matches', 'Mapendekezo ya mfumo kwa ajili ya uchunguzi wa msimamizi.') +
         (data.matches.length ? data.matches.map(officerMatchCard).join('') :
           emptyState('◎', 'Hakuna possible match', 'Mapendekezo mapya yataonekana hapa.'));
       return;
@@ -623,27 +620,18 @@
 
   async function loadAdminTab(tab) {
     const main = document.getElementById('main-content');
-    if (tab === 'officers') {
-      const data = await api('/api/admin/officers');
-      main.innerHTML = heading('Usimamizi wa Maafisa', 'Orodha tofauti ya maafisa wanaosimamia uhakiki na makabidhiano.') +
-        (data.officers.length ? data.officers.map((officer) =>
-          '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(officer.full_name) +
-          '</h3><div class="data-meta">' + escapeHtml(officer.email) + ' · ' +
-          escapeHtml(officer.phone || 'Simu haijawekwa') + '</div></div>' + pill(officer.account_status) +
-          '</div><div class="data-meta mt-2">Amejiunga: ' + escapeHtml(dateLabel(officer.created_at)) +
-          '</div></article>'
-        ).join('') : emptyState('◉', 'Hakuna Officer aliyeteuliwa', 'Maafisa wataonekana hapa baada ya Admin kuidhinisha akaunti zao kama Afisa.'));
+    if (['reports', 'matches', 'claims'].includes(tab)) {
+      await loadOfficerTab(tab);
       return;
     }
     if (tab === 'overview' || tab === 'pending') {
       const data = await api('/api/admin/users/pending');
-      main.innerHTML = heading('Usimamizi wa akaunti', 'Idhinisha akaunti mpya na teua Maafisa wa Lost & Found.') +
+      main.innerHTML = heading('Usimamizi wa akaunti', 'Idhinisha akaunti mpya za wanafunzi.') +
         (data.users.length ? data.users.map((user) =>
           '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(user.full_name) +
           '</h3><div class="data-meta">' + escapeHtml(user.email) + ' · ' + escapeHtml(user.created_at) +
           '</div></div>' + pill(user.account_status) + '</div><div class="d-flex flex-wrap gap-2 mt-3">' +
-          '<button class="btn btn-sm btn-success" data-action="approve-user" data-role="student" data-user="' + escapeHtml(user.id) + '">Idhinisha kama mwanachuo</button>' +
-          '<button class="btn btn-sm btn-outline-success" data-action="approve-user" data-role="officer" data-user="' + escapeHtml(user.id) + '">Idhinisha kama Afisa</button></div></article>'
+          '<button class="btn btn-sm btn-success" data-action="approve-user" data-role="student" data-user="' + escapeHtml(user.id) + '">Idhinisha akaunti</button></div></article>'
         ).join('') : emptyState('♙', 'Hakuna akaunti zinazosubiri', 'Usajili mpya utaonekana hapa.'));
       return;
     }
@@ -865,9 +853,9 @@
         renderLanding(); toast('Umetoka kwenye akaunti.'); return;
       }
       if (action === 'open-claim') {
-        if (!window.confirm('Unataka kuwasilisha claim kwa match hii? Officer atahakikisha umiliki wako.')) return;
+        if (!window.confirm('Unataka kuwasilisha claim kwa match hii? Msimamizi atahakikisha umiliki wako.')) return;
         await api('/api/claims', { method: 'POST', body: { match_id: Number(control.dataset.match) } });
-        toast('Claim imetumwa kwa Officer.');
+        toast('Claim imetumwa kwa msimamizi.');
         loadTab('claims'); return;
       }
       if (action === 'claim-response') {
@@ -911,12 +899,12 @@
       }
       if (action === 'approve-user') {
         const id = control.dataset.user;
-        const role = control.dataset.role === 'officer' ? 'officer' : 'student';
+        const role = 'student';
         await api('/api/admin/users/' + encodeURIComponent(id) + '/status', {
           method: 'PATCH',
           body: { account_status: 'active', role }
         });
-        toast(role === 'officer' ? 'Akaunti imeidhinishwa na kupewa role ya Officer.' : 'Akaunti imeidhinishwa.');
+        toast('Akaunti ya mwanafunzi imeidhinishwa.');
         loadTab('pending'); return;
       }
     } catch (error) {
