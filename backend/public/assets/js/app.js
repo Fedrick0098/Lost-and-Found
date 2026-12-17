@@ -697,7 +697,7 @@
         if (images.length) {
           const failures = [];
           for (const image of images) {
-            try { await uploadReportImage(data.id, image); }
+            try { await uploadReportImage(reportId || data.id, image); }
             catch (uploadError) { failures.push(image.name + ': ' + uploadError.message); }
           }
           if (failures.length) {
