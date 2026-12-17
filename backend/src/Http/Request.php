@@ -6,7 +6,7 @@ namespace App\Http;
 final class Request
 {
     /**
-     * Read a JSON request body.
+     * Read a JSON object request body.
      *
      * @return array<string, mixed>
      */
@@ -26,7 +26,7 @@ final class Request
         }
 
         try {
-            $data = json_decode($rawBody, true, 512, JSON_THROW_ON_ERROR);
+            $data = json_decode($rawBody, false, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException $exception) {
             JsonResponse::send([
                 'success' => false,
@@ -34,13 +34,13 @@ final class Request
             ], 400);
         }
 
-        if (!is_array($data) || array_is_list($data)) {
+        if (!$data instanceof \stdClass) {
             JsonResponse::send([
                 'success' => false,
                 'message' => 'JSON body must be an object.',
             ], 400);
         }
 
-        return $data;
+        return get_object_vars($data);
     }
 }
