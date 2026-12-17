@@ -97,6 +97,11 @@ try {
   await mobile.locator('#description').fill('Black scientific calculator with a unique scratch on the upper cover.');
   await mobile.locator('#location').fill('RUCU Main Library');
   await mobile.locator('#ownership-clue').fill('A small handwritten mark beneath the battery cover.');
+  const invalidReportFields = await mobile.locator('#report-form').evaluate((form) =>
+    [...form.elements].filter((element) => element.willValidate && !element.checkValidity()).map((element) => ({
+      id: element.id, name: element.name, value: element.value, required: element.required, type: element.type
+    })));
+  assert.deepEqual(invalidReportFields, [], 'Student report form has invalid fields: ' + JSON.stringify(invalidReportFields));
   const createReportResponse = mobile.waitForResponse((response) =>
     response.url().endsWith('/api/reports') && response.request().method() === 'POST', { timeout: 15000 });
   const myReportsResponsePromise = mobile.waitForResponse((response) =>
