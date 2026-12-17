@@ -9,7 +9,8 @@ use Throwable;
 
 final class ReportAttachmentController
 {
-    private const MAX_SIZE = 5242880;\n    private const MAX_ATTACHMENTS_PER_REPORT = 3;
+    private const MAX_SIZE = 5242880;
+    private const MAX_ATTACHMENTS_PER_REPORT = 3;
 
     public static function upload(PDO $pdo, int $reportId, array $user): void
     {
@@ -97,7 +98,8 @@ final class ReportAttachmentController
             'viewer_id' => (int) $user['id'],
         ]);
         $row = $query->fetch();
-        if (!$row || ((int) $row['user_id'] !== (int) $user['id']\n            && $user['role'] !== 'officer' && !(bool) $row['matched_member_access'])) {
+        if (!$row || ((int) $row['user_id'] !== (int) $user['id']
+            && $user['role'] !== 'officer' && !(bool) $row['matched_member_access'])) {
             JsonResponse::send(['success' => false, 'message' => 'Picha haipo au huna ruhusa ya kuiona.'], 404);
         }
 
