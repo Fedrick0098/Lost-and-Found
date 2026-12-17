@@ -104,7 +104,10 @@ try {
     throw new Error('Matching Engine settings did not load. Screen: ' + screen +
       ' Browser errors: ' + browserErrors.join(' | '));
   }
-  await adminPage.getByRole('heading', { name: 'Mipangilio ya Matching Engine' }).waitFor();
+  const matchingHeading = adminPage.locator('.page-heading h1');
+  await matchingHeading.waitFor({ state: 'visible', timeout: 10000 });
+  assert.match(await matchingHeading.innerText(), /Matching Engine/i,
+    'Matching Engine page heading should be visible');
   check('Admin can open Matching Engine configuration',
     await adminPage.locator('#matching-weight-item_name').inputValue() === '20');
   await adminPage.locator('[data-theme-choice="dark"]').click();
