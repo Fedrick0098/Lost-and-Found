@@ -102,12 +102,13 @@ final class AuthController
 
         try {
             $statement = $pdo->prepare(
-                'INSERT INTO users (role_id, full_name, email, phone, password_hash)
-                 VALUES (:role_id, :full_name, :email, :phone, :password_hash)'
+                'INSERT INTO users (role_id, course_id, full_name, email, phone, password_hash)
+                 VALUES (:role_id, :course_id, :full_name, :email, :phone, :password_hash)'
             );
 
             $statement->execute([
                 'role_id' => $roleId,
+                'course_id' => $courseId,
                 'full_name' => $fullName,
                 'email' => $email,
                 'phone' => $phone !== '' ? $phone : null,
