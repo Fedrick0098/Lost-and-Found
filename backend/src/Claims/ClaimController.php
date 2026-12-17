@@ -49,7 +49,7 @@ final class ClaimController
                 ], 403);
             }
 
-            if (!in_array($match['review_status'], ['suggested', 'officer_review'], true)
+            if (!in_array($match['review_status'], ['confirmed'], true)
                 || in_array($match['lost_status'], ['claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived'], true)
                 || in_array($match['found_status'], ['claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived'], true)) {
                 $pdo->rollBack();
@@ -100,15 +100,15 @@ final class ClaimController
                 'found_report_id' => $match['found_report_id'],
             ]);
 
-            $notifyOfficers = $pdo->prepare(
+            $notifyAdmins = $pdo->prepare(
                 "INSERT INTO notifications (user_id, event_type, title, message, related_report_id, related_claim_id)
                  SELECT u.id, 'claim_submitted', 'Claim mpya inasubiri ukaguzi',
-                        'Kuna claim mpya inayohitaji uhakiki wa Officer.', :report_id, :claim_id
+                        'Kuna claim mpya inayohitaji uhakiki wa msimamizi.', :report_id, :claim_id
                  FROM users u
                  INNER JOIN roles r ON r.id = u.role_id
-                 WHERE r.name = 'officer' AND u.account_status = 'active'"
+                 WHERE r.name = 'admin' AND u.account_status = 'active'"
             );
-            $notifyOfficers->execute([
+            $notifyAdmins->execute([
                 'report_id' => $match['lost_report_id'],
                 'claim_id' => $claimId,
             ]);
@@ -146,7 +146,7 @@ final class ClaimController
 
         JsonResponse::send([
             'success' => true,
-            'message' => 'Claim imetumwa kwa Officer kwa ajili ya uhakiki.',
+            'message' => 'Claim imetumwa kwa Msimamizi kwa ajili ya uhakiki.',
             'data' => ['claim_id' => $claimId, 'status' => 'pending'],
         ], 201);
     }
