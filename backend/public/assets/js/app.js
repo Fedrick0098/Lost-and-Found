@@ -360,7 +360,7 @@
       escapeHtml(match.category) + ' · Ref: ' + escapeHtml(match.found_reference_code) + '</div><h3>' +
       escapeHtml(match.found_item_name) + '</h3></div><div class="score-ring">' +
       escapeHtml(Math.round(Number(match.score))) + '%</div></div><div class="data-description">' +
-      escapeHtml(match.found_description) + '</div><div class="data-meta">Rangi: ' +
+      escapeHtml(match.found_description) + '</div>' + reportAttachmentMarkup({ id: match.found_report_id, attachments: match.found_attachments }) + '<div class="data-meta">Rangi: ' +
       escapeHtml(match.found_colour || 'Haijatajwa') + ' · Mahali: ' + escapeHtml(match.found_location) +
       ' · Hifadhi: ' + escapeHtml(match.custody_location || 'Wasiliana na Officer') + '</div>' +
       '<div class="reason-list">' + reasons.map((reason) => '<span class="reason-chip">' +
