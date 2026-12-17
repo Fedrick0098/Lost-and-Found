@@ -113,4 +113,14 @@ expect(
     'Changing the secret X mark must not change the matching score.'
 );
 
+$crossGroupLost = $lost;
+$crossGroupFound = $found;
+$crossGroupLost['platform_group_id'] = 3;
+$crossGroupFound['platform_group_id'] = 18;
+$crossGroupMatch = MatchingService::score($crossGroupLost, $crossGroupFound);
+expect(
+    $crossGroupMatch['score'] === $result['score'],
+    'Reports from different platform groups must remain eligible for cross-group matching.'
+);
+
 echo "MatchingService tests passed.\n";
