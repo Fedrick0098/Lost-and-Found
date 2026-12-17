@@ -135,6 +135,7 @@ try {
     }).filter((item) => item.right > window.innerWidth + 1 || item.left < -1)
       .sort((a, b) => b.right - a.right).slice(0, 8)
   }));
+  process.stdout.write('ADMIN MOBILE OVERFLOW DIAGNOSTIC ' + JSON.stringify(adminMobileLayout) + '\\n');
   check('Admin dashboard fits a 390px mobile viewport without horizontal overflow',
     adminMobileLayout.documentWidth <= adminMobileLayout.viewport + 1);
   await openMobileNav(adminMobile, 'matching-settings');
