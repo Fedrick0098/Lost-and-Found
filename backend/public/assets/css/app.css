@@ -321,3 +321,20 @@ body[data-theme="dark"] .auth-aside .text-white-50 { color: #cbbab1 !important; 
   outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent);
   outline-offset: 3px;
 }
+
+
+.report-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  margin-top: .9rem;
+}
+.report-thumbnail {
+  display: block;
+  width: min(100%, 190px);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: .8rem;
+  background: var(--surface-muted);
+}
