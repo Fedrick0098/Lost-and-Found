@@ -24,7 +24,7 @@ require_once __DIR__ . '/../src/Reports/ReportController.php';
 require_once __DIR__ . '/../src/Officer/OfficerController.php';
 require_once __DIR__ . '/../src/Officer/MatchController.php';
 require_once __DIR__ . '/../src/Claims/ClaimController.php';
-require_once __DIR__ . '/../src/Officer/OfficerClaimController.php';
+require_once __DIR__ . '/../src/Officer/OfficerClaimController.php';\nrequire_once __DIR__ . '/../src/Notifications/NotificationController.php';
 
 header('X-Content-Type-Options: nosniff');
 
@@ -36,7 +36,7 @@ if ($path === '') {
     $path = '/';
 }
 
-if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || $path === '/api/reports') {
+if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || str_starts_with($path, '/api/notifications') || $path === '/api/reports') {
     SessionManager::start();
 }
 
@@ -406,6 +406,56 @@ if ($officerClaimsRoute || $officerClaimShow || $officerClaimDecision || $office
         JsonResponse::send([
             'success' => false,
             'message' => 'Huduma ya Officer haipatikani kwa sasa.',
+        ], 503);
+    }
+}
+
+
+$notificationsRoute = $path === '/api/notifications';
+$notificationsReadAllRoute = $path === '/api/notifications/read-all';
+$notificationReadMatch = preg_match('#^/api/notifications/([1-9][0-9]*)/read$#', $path, $notificationMatches) === 1;
+
+if ($notificationsRoute || $notificationsReadAllRoute || $notificationReadMatch) {
+    $requiredMethod = $notificationsRoute ? 'GET' : 'PATCH';
+
+    if ($method !== $requiredMethod) {
+        header('Allow: ' . $requiredMethod);
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Method not allowed.',
+        ], 405);
+    }
+
+    if ($method !== 'GET' && !SessionManager::verifyCsrf()) {
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'CSRF token haipo au si sahihi.',
+        ], 419);
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $user = AuthGuard::requireRole($pdo, ['student', 'officer', 'admin']);
+
+        if ($notificationsRoute) {
+            NotificationController::index($pdo, (int) $user['id']);
+        }
+
+        if ($notificationsReadAllRoute) {
+            NotificationController::markAllRead($pdo, (int) $user['id']);
+        }
+
+        NotificationController::markRead(
+            $pdo,
+            (int) $user['id'],
+            (int) $notificationMatches[1]
+        );
+    } catch (Throwable $exception) {
+        error_log('Notification request failed: ' . $exception->getMessage());
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Huduma ya notifications haipatikani kwa sasa.',
         ], 503);
     }
 }
