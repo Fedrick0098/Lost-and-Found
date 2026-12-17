@@ -464,7 +464,7 @@
       escapeHtml(report.item_name) + '</h3><div class="data-meta">' + escapeHtml(report.reference_code) +
       ' · ' + escapeHtml(report.reporter_name || '') + ' · ' + escapeHtml(report.report_type) +
       '</div></div>' + pill(report.status) + '</div><div class="data-description">' +
-      escapeHtml(report.description) + '</div><div class="d-flex justify-content-between align-items-center gap-2"><span class="data-meta">' +
+      escapeHtml(report.description) + '</div>' + reportAttachmentMarkup(report) + '<div class="d-flex justify-content-between align-items-center gap-2"><span class="data-meta">' +
       escapeHtml(report.location) + ' · ' + escapeHtml(report.incident_date) + '</span><button class="btn btn-sm btn-outline-success" data-action="report-detail" data-report="' +
       escapeHtml(report.id) + '">Fungua</button></div></article>';
   }
@@ -513,7 +513,7 @@
       detail('Rangi', report.colour) + detail('Brand / Model', report.brand_model) +
       detail('Tarehe', report.incident_date) + detail('Muda', report.approximate_time) +
       detail('Mahali', report.location) + detail('Mahali pa kuhifadhi', report.custody_location) +
-      '</div><hr><div class="detail-field"><small>Maelezo</small><p>' + escapeHtml(report.description) + '</p></div>' +
+      '</div><hr><div class="detail-field"><small>Maelezo</small><p>' + escapeHtml(report.description) + '</p></div>' + reportAttachmentMarkup(report) +
       '<div class="detail-field"><small>Alama za kipekee</small><p>' + escapeHtml(report.distinctive_features || '—') + '</p></div>' +
       (report.ownership_clue ? '<div class="secret-panel mt-3"><strong>🔒 Siri ya umiliki — Officer pekee</strong><p class="mb-0 mt-2">' + escapeHtml(report.ownership_clue) + '</p></div>' : '') +
       (options ? '<form id="report-status-form" class="border-top mt-4 pt-3"><input type="hidden" name="report_id" value="' + escapeHtml(report.id) + '"><label class="form-label" for="next-status">Badilisha hatua ya ukaguzi</label><div class="row g-2"><div class="col-md-5"><select class="form-select" id="next-status" name="status" required>' + options + '</select></div><div class="col-md-5"><input class="form-control" name="note" maxlength="1000" placeholder="Maelezo (hiari)"></div><div class="col-md-2"><button class="btn btn-success w-100">Hifadhi</button></div></div></form>' : '') + '</div>';
