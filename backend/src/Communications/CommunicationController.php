@@ -9,6 +9,43 @@ use Throwable;
 
 final class CommunicationController
 {
+
+    /**
+     * Return recent public report details prepared for an Admin to share manually.
+     * Private ownership clues and custody details are intentionally excluded.
+     */
+    public static function whatsappReports(PDO $pdo): void
+    {
+        $statement = $pdo->query(
+            "SELECT reference_code, report_type, item_name, description,
+                    location, incident_date, created_at
+             FROM reports
+             WHERE status <> 'archived'
+             ORDER BY created_at DESC, id DESC
+             LIMIT 50"
+        );
+
+        $reports = [];
+        foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $report) {
+            $message = WhatsAppShareMessage::build($report);
+            $reports[] = [
+                'reference_code' => $report['reference_code'],
+                'report_type' => $report['report_type'],
+                'item_name' => $report['item_name'],
+                'location' => $report['location'],
+                'incident_date' => $report['incident_date'],
+                'created_at' => $report['created_at'],
+                'whatsapp_message' => $message,
+                'whatsapp_share_url' => WhatsAppShareMessage::shareUrl($message),
+            ];
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'data' => ['reports' => $reports],
+        ]);
+    }
+
     public static function courses(PDO $pdo): void
     {
         $statement = $pdo->query(
