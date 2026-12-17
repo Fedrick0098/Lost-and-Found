@@ -91,6 +91,7 @@ Administrator API routes:
 
 - `GET /api/admin/users/pending` — lists accounts awaiting approval.
 - `PATCH /api/admin/users/{id}/status` — accepts JSON `{"account_status":"active"}` or `{"account_status":"suspended"}`.
+- `PATCH /api/admin/users/{id}/role` — assigns `student` or `officer` to an active account. Administrator roles cannot be granted through this endpoint.
 
 Both routes require an authenticated active administrator. The PATCH request also requires the session CSRF token in `X-CSRF-Token`. Account status changes and their audit records are written in one database transaction. The final active administrator cannot be suspended through this endpoint.
 
@@ -112,3 +113,14 @@ Set the generated value as `APP_OWNERSHIP_ENCRYPTION_KEY` in the server environm
 The report request accepts `report_type` (`lost` or `found`), `category_id`, `item_name`, `description`, `incident_date` (YYYY-MM-DD), and `location`. Optional attributes are `colour`, `brand_model`, `distinctive_features`, and `approximate_time`. A lost report must include `ownership_clue`; a found report must include `custody_location`.
 
 Ownership clues are encrypted with libsodium before they are stored in `private_ownership_clues`. They are not included in report creation responses or the user's report list. Officer-only clue retrieval is not implemented yet and must be added behind an explicit officer authorization check before any officer interface uses these records.
+
+
+## Officer Review API
+
+An administrator first approves a user account, then assigns the `officer` role through the administrator-only role endpoint. Role changes are recorded in the administrator audit log. The public registration endpoint cannot create Officer or Administrator accounts.
+
+- `GET /api/officer/reports` — lists reports with pagination. Optional query parameters: `type=lost|found`, `status=...`, and `page=1`.
+- `GET /api/officer/reports/{id}` — opens one report and its confidential ownership clue. This endpoint is restricted to active Officers and is not available to students.
+- `PATCH /api/officer/reports/{id}/status` — updates a report's review status and records the change in case activity history. Requires the CSRF header.
+
+The Officer workflow currently supports review states such as `under_review`, `possible_match`, and `verification_required`. It deliberately does not allow this endpoint to set `approved_for_handover` or `returned`: those states must wait for the claim-verification and actual handover workflow. A status transition must follow the allowed transition map in the backend.
