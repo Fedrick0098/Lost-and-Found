@@ -182,6 +182,16 @@ final class ReportController
             ], 500);
         }
 
+        // Only public report fields are shared; private ownership clues are never loaded here.
+        $shareMessage = WhatsAppShareMessage::build([
+            'report_type' => $reportType,
+            'item_name' => trim($itemName),
+            'description' => trim($description),
+            'location' => trim($location),
+            'incident_date' => $incidentDate,
+            'reference_code' => $referenceCode,
+        ]);
+
         JsonResponse::send([
             'success' => true,
             'message' => 'Report imepokelewa kikamilifu.',
@@ -190,6 +200,9 @@ final class ReportController
                 'reference_code' => $referenceCode,
                 'report_type' => $reportType,
                 'status' => 'submitted',
+                'whatsapp_message' => $shareMessage,
+                'whatsapp_share_url' => WhatsAppShareMessage::shareUrl($shareMessage),
+                'whatsapp_delivery_status' => 'manual_share_required',
             ],
         ], 201);
     }
