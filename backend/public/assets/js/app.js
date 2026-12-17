@@ -680,11 +680,19 @@
         escapeHtml(report.reference_code) + ' · ' +
         (report.report_type === 'lost' ? 'Kimepotea' : 'Kimepatikana') +
         '</div></div><div class="data-meta mb-2">' + escapeHtml(report.location) + ' · ' +
-        escapeHtml(report.incident_date) + '</div><div class="d-flex flex-wrap gap-2">' +
+        escapeHtml(report.incident_date) + '</div>' +
+        '<div class="small text-secondary mb-2">Imerekodiwa kushirikishwa: ' +
+        escapeHtml(report.share_count) + ' group' +
+        (report.shared_groups ? ' · ' + escapeHtml(report.shared_groups) : '') + '</div>' +
+        '<div class="d-flex flex-wrap gap-2 mb-2">' +
         '<button type="button" class="btn btn-sm btn-outline-success" data-action="copy-whatsapp" data-message="' +
         escapeHtml(encodedMessage) + '">Nakili ujumbe</button>' +
         '<button type="button" class="btn btn-sm btn-success" data-action="open-whatsapp" data-url="' +
-        escapeHtml(report.whatsapp_share_url) + '">Fungua WhatsApp</button></div></article>';
+        escapeHtml(report.whatsapp_share_url) + '">Fungua WhatsApp</button></div>' +
+        '<div class="d-flex flex-wrap gap-2"><input class="form-control form-control-sm" style="max-width:280px" id="whatsapp-group-' +
+        escapeHtml(report.id) + '" maxlength="120" placeholder="Jina la group uliloshirikisha">' +
+        '<button type="button" class="btn btn-sm btn-outline-primary" data-action="record-whatsapp-share" data-report="' +
+        escapeHtml(report.id) + '">Rekodi usambazaji</button></div></article>';
     }).join('');
 
     document.getElementById('main-content').innerHTML =
@@ -913,6 +921,18 @@
           if (!copied) throw new Error('Ujumbe haujanakiliwa. Jaribu tena.');
         }
         toast('Ujumbe umenakiliwa. Unaweza kuupaste WhatsApp.');
+        return;
+      }
+      if (action === 'record-whatsapp-share') {
+        const reportId = Number(control.dataset.report);
+        const groupName = document.getElementById('whatsapp-group-' + reportId)?.value?.trim() || '';
+        if (!groupName) throw new Error('Andika jina la WhatsApp group kwanza.');
+        await api('/api/admin/whatsapp/shares', {
+          method: 'POST',
+          body: { report_id: reportId, group_name: groupName }
+        });
+        toast('Usambazaji umeongezwa kwenye historia.');
+        loadTab('whatsapp');
         return;
       }
       if (action === 'open-whatsapp') {
