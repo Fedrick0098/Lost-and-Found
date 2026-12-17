@@ -112,7 +112,7 @@ check('Student can submit a lost report with a private ownership clue', () => {
 });
 
 const finder = new ApiSession('finder');
-await finder.login(fixture.finder);
+const finderUser = await finder.login(fixture.finder);
 const foundReport = await finder.request('POST', '/api/reports', {
   report_type: 'found',
   category_id: fixture.category_id,
