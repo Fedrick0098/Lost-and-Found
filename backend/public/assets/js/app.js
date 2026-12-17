@@ -671,15 +671,33 @@
 
 
   async function renderAdminWhatsAppReports() {
-    const data = await api('/api/admin/whatsapp/reports');
+    const [data, groupData] = await Promise.all([
+      api('/api/admin/whatsapp/reports'),
+      api('/api/admin/whatsapp/groups')
+    ]);
     const reports = data.reports || [];
-    const cards = reports.map((report) => {
+    const groups = groupData.groups || [];
+
+    const groupCards = groups.map((group) =>
+      '<article class="data-card d-flex flex-wrap justify-content-between align-items-center gap-2">' +
+      '<div><h3 class="mb-1">' + escapeHtml(group.name) + '</h3>' +
+      '<div class="data-meta">' + escapeHtml(group.description || 'Hakuna maelezo') +
+      ' · Imeongezwa na ' + escapeHtml(group.created_by) + '</div></div>' +
+      '<button type="button" class="btn btn-sm btn-outline-danger" data-action="delete-whatsapp-group" data-group="' +
+      escapeHtml(group.id) + '" data-name="' + escapeHtml(group.name) + '">Ondoa group</button></article>'
+    ).join('');
+
+    const groupOptions = '<option value="">Chagua WhatsApp group</option>' +
+      groups.map((group) => '<option value="' + escapeHtml(group.id) + '">' +
+        escapeHtml(group.name) + '</option>').join('');
+
+    const reportCards = reports.map((report) => {
       const encodedMessage = encodeURIComponent(report.whatsapp_message || '');
       return '<article class="data-card"><div class="data-card-head"><div><h3>' +
         escapeHtml(report.item_name) + '</h3><div class="data-meta">' +
         escapeHtml(report.reference_code) + ' · ' +
         (report.report_type === 'lost' ? 'Kimepotea' : 'Kimepatikana') +
-        '</div></div><div class="data-meta mb-2">' + escapeHtml(report.location) + ' · ' +
+        '</div></div></div><div class="data-meta mb-2">' + escapeHtml(report.location) + ' · ' +
         escapeHtml(report.incident_date) + '</div>' +
         '<div class="small text-secondary mb-2">Imerekodiwa kushirikishwa: ' +
         escapeHtml(report.share_count) + ' group' +
@@ -689,18 +707,29 @@
         escapeHtml(encodedMessage) + '">Nakili ujumbe</button>' +
         '<button type="button" class="btn btn-sm btn-success" data-action="open-whatsapp" data-url="' +
         escapeHtml(report.whatsapp_share_url) + '">Fungua WhatsApp</button></div>' +
-        '<div class="d-flex flex-wrap gap-2"><input class="form-control form-control-sm" style="max-width:280px" id="whatsapp-group-' +
-        escapeHtml(report.id) + '" maxlength="120" placeholder="Jina la group uliloshirikisha">' +
-        '<button type="button" class="btn btn-sm btn-outline-primary" data-action="record-whatsapp-share" data-report="' +
-        escapeHtml(report.id) + '">Rekodi usambazaji</button></div></article>';
+        (groups.length ? '<div class="d-flex flex-wrap gap-2"><select class="form-select form-select-sm" style="max-width:280px" id="whatsapp-group-' +
+          escapeHtml(report.id) + '">' + groupOptions + '</select>' +
+          '<button type="button" class="btn btn-sm btn-outline-primary" data-action="record-whatsapp-share" data-report="' +
+          escapeHtml(report.id) + '">Rekodi usambazaji</button></div>' :
+          '<div class="small text-warning">Ongeza WhatsApp group kwanza ili uweze kurekodi usambazaji.</div>') +
+        '</article>';
     }).join('');
 
     document.getElementById('main-content').innerHTML =
-      heading('Usambazaji wa WhatsApp', 'Chagua ripoti, kisha ishiriki kwenye groups husika za RUCU.') +
-      '<div class="alert alert-info small">Ujumbe una taarifa za umma pekee. Siri za umiliki na taarifa za ndani hazijumuishwi. WhatsApp itakuomba uchague group au wapokeaji na uthibitishe kutuma; mfumo hautumi ujumbe wenyewe.</div>' +
-      '<div class="d-flex justify-content-between align-items-center mb-3"><span class="data-meta">Ripoti za karibuni zisizozidi 50</span>' +
-      '<button type="button" class="btn btn-sm btn-outline-secondary" data-action="reload-tab">Onyesha upya</button></div>' +
-      (cards ? '<div class="panel">' + cards + '</div>' :
+      heading('Usimamizi wa WhatsApp groups', 'Sajili groups za RUCU utakazotumia kusambaza taarifa.') +
+      '<div class="alert alert-info small">Hapa unasajili groups zilizokwisha tengenezwa ndani ya WhatsApp. Kutengeneza au kufuta group halisi kunafanyika WhatsApp; mfumo unasimamia orodha na historia ya usambazaji pekee.</div>' +
+      '<section class="panel mb-4"><h3>Ongeza WhatsApp group</h3>' +
+      '<div class="row g-2"><div class="col-md-5"><label class="form-label" for="whatsapp-new-group-name">Jina la group</label>' +
+      '<input class="form-control" id="whatsapp-new-group-name" maxlength="120" placeholder="Mfano: RUCU Lost & Found - BCS"></div>' +
+      '<div class="col-md-5"><label class="form-label" for="whatsapp-new-group-description">Maelezo (si lazima)</label>' +
+      '<input class="form-control" id="whatsapp-new-group-description" maxlength="500" placeholder="Mfano: Wanachuo wa BCS"></div>' +
+      '<div class="col-md-2 d-flex align-items-end"><button type="button" class="btn btn-primary w-100" data-action="create-whatsapp-group">Ongeza</button></div></div></section>' +
+      '<section class="mb-4"><div class="d-flex justify-content-between align-items-center mb-2"><h3>Groups zilizosajiliwa (' +
+      groups.length + ')</h3><button type="button" class="btn btn-sm btn-outline-secondary" data-action="reload-tab">Onyesha upya</button></div>' +
+      (groupCards || emptyState('◉', 'Hakuna group bado', 'Tumia fomu hapo juu kusajili WhatsApp group ya kwanza.')) +
+      '</section><section><h3>Shiriki taarifa za ripoti</h3>' +
+      '<p class="data-meta">Chagua group uliloshirikisha baada ya kutuma ujumbe kupitia WhatsApp.</p>' +
+      (reportCards ? '<div class="panel">' + reportCards + '</div>' :
         emptyState('◉', 'Hakuna ripoti za kushiriki', 'Ripoti mpya zitaonekana hapa baada ya kuwasilishwa.'));
   }
 
@@ -923,13 +952,35 @@
         toast('Ujumbe umenakiliwa. Unaweza kuupaste WhatsApp.');
         return;
       }
+      if (action === 'create-whatsapp-group') {
+        const name = document.getElementById('whatsapp-new-group-name')?.value?.trim() || '';
+        const description = document.getElementById('whatsapp-new-group-description')?.value?.trim() || '';
+        if (!name) throw new Error('Andika jina la WhatsApp group.');
+        await api('/api/admin/whatsapp/groups', {
+          method: 'POST',
+          body: { name, description }
+        });
+        toast('WhatsApp group limesajiliwa.');
+        loadTab('whatsapp');
+        return;
+      }
+      if (action === 'delete-whatsapp-group') {
+        const groupName = control.dataset.name || 'group hili';
+        if (!window.confirm('Una uhakika unataka kuondoa "' + groupName + '" kwenye orodha ya mfumo? Historia ya usambazaji iliyopita itabaki.')) return;
+        await api('/api/admin/whatsapp/groups/' + encodeURIComponent(control.dataset.group), {
+          method: 'DELETE'
+        });
+        toast('Group limeondolewa kwenye orodha.');
+        loadTab('whatsapp');
+        return;
+      }
       if (action === 'record-whatsapp-share') {
         const reportId = Number(control.dataset.report);
-        const groupName = document.getElementById('whatsapp-group-' + reportId)?.value?.trim() || '';
-        if (!groupName) throw new Error('Andika jina la WhatsApp group kwanza.');
+        const groupId = Number(document.getElementById('whatsapp-group-' + reportId)?.value || 0);
+        if (!groupId) throw new Error('Chagua WhatsApp group kwanza.');
         await api('/api/admin/whatsapp/shares', {
           method: 'POST',
-          body: { report_id: reportId, group_name: groupName }
+          body: { report_id: reportId, group_id: groupId }
         });
         toast('Usambazaji umeongezwa kwenye historia.');
         loadTab('whatsapp');
