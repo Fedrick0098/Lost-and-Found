@@ -151,6 +151,14 @@ final class ReportController
 
             $reportId = (int) $pdo->lastInsertId();
 
+            // Distribute every new report into all active internal groups.
+            // Matching itself remains global and compares reports across every group.
+            $groupFeed = $pdo->prepare(
+                'INSERT IGNORE INTO platform_group_reports (group_id, report_id)
+                 SELECT id, :report_id FROM platform_groups WHERE is_active = 1'
+            );
+            $groupFeed->execute(['report_id' => $reportId]);
+
             if ($encryptedClue !== null) {
                 $insertClue = $pdo->prepare(
                     'INSERT INTO private_ownership_clues (lost_report_id, clue_ciphertext)
