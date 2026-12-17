@@ -508,16 +508,23 @@ if ($officerClaimsRoute || $officerClaimShow || $officerClaimDecision || $office
 
 
 
-if ($path === '/api/admin/whatsapp/reports' || $path === '/api/admin/whatsapp/shares') {
-    $isShareRecord = $path === '/api/admin/whatsapp/shares';
-    $requiredMethod = $isShareRecord ? 'POST' : 'GET';
+
+$whatsappGroupsRoute = $path === '/api/admin/whatsapp/groups';
+$whatsappGroupDelete = preg_match('#^/api/admin/whatsapp/groups/([1-9][0-9]*)$#', $path, $whatsappGroupMatches) === 1;
+$whatsappReportsRoute = $path === '/api/admin/whatsapp/reports';
+$whatsappSharesRoute = $path === '/api/admin/whatsapp/shares';
+
+if ($whatsappGroupsRoute || $whatsappGroupDelete || $whatsappReportsRoute || $whatsappSharesRoute) {
+    $requiredMethod = $whatsappGroupsRoute
+        ? ($method === 'GET' ? 'GET' : 'POST')
+        : ($whatsappGroupDelete ? 'DELETE' : ($whatsappReportsRoute ? 'GET' : 'POST'));
 
     if ($method !== $requiredMethod) {
-        header('Allow: ' . $requiredMethod);
+        header('Allow: ' . ($whatsappGroupsRoute ? 'GET, POST' : ($whatsappGroupDelete ? 'DELETE' : $requiredMethod)));
         JsonResponse::send(['success' => false, 'message' => 'Method not allowed.'], 405);
     }
 
-    if ($isShareRecord && !SessionManager::verifyCsrf()) {
+    if ($method !== 'GET' && !SessionManager::verifyCsrf()) {
         JsonResponse::send([
             'success' => false,
             'message' => 'CSRF token haipo au si sahihi.',
@@ -529,7 +536,19 @@ if ($path === '/api/admin/whatsapp/reports' || $path === '/api/admin/whatsapp/sh
         $pdo = require __DIR__ . '/../config/database.php';
         $admin = AuthGuard::requireRole($pdo, ['admin']);
 
-        if ($isShareRecord) {
+        if ($whatsappGroupsRoute && $method === 'GET') {
+            CommunicationController::whatsappGroups($pdo);
+        }
+
+        if ($whatsappGroupsRoute && $method === 'POST') {
+            CommunicationController::createWhatsAppGroup($pdo, Request::json(), (int) $admin['id']);
+        }
+
+        if ($whatsappGroupDelete) {
+            CommunicationController::deleteWhatsAppGroup($pdo, (int) $whatsappGroupMatches[1]);
+        }
+
+        if ($whatsappSharesRoute) {
             CommunicationController::recordWhatsAppShare($pdo, Request::json(), $admin);
         }
 
@@ -538,7 +557,7 @@ if ($path === '/api/admin/whatsapp/reports' || $path === '/api/admin/whatsapp/sh
         error_log('Admin WhatsApp workflow failed: ' . $exception->getMessage());
         JsonResponse::send([
             'success' => false,
-            'message' => 'Huduma ya usambazaji wa WhatsApp haipatikani kwa sasa.',
+            'message' => 'Huduma ya usimamizi wa WhatsApp haipatikani kwa sasa.',
         ], 503);
     }
 }
