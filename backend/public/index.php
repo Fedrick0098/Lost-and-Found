@@ -1,9 +1,15 @@
 <?php
 declare(strict_types=1);
 
+use App\Auth\AuthController;
 use App\Http\JsonResponse;
+use App\Http\Request;
+use App\Security\SessionManager;
 
 require_once __DIR__ . '/../src/Http/JsonResponse.php';
+require_once __DIR__ . '/../src/Http/Request.php';
+require_once __DIR__ . '/../src/Security/SessionManager.php';
+require_once __DIR__ . '/../src/Auth/AuthController.php';
 
 header('X-Content-Type-Options: nosniff');
 
@@ -13,6 +19,10 @@ $path = is_string($requestPath) ? rtrim($requestPath, '/') : '/';
 
 if ($path === '') {
     $path = '/';
+}
+
+if (str_starts_with($path, '/api/auth/')) {
+    SessionManager::start();
 }
 
 if ($method === 'GET' && $path === '/api/health') {
@@ -50,6 +60,65 @@ if ($path === '/api/health' && $method !== 'GET') {
         'success' => false,
         'message' => 'Method not allowed.',
     ], 405);
+}
+
+if ($method === 'GET' && $path === '/api/auth/csrf') {
+    AuthController::csrf();
+}
+
+$authRoutes = [
+    '/api/auth/register' => 'POST',
+    '/api/auth/login' => 'POST',
+    '/api/auth/logout' => 'POST',
+    '/api/auth/me' => 'GET',
+];
+
+if (isset($authRoutes[$path])) {
+    $requiredMethod = $authRoutes[$path];
+
+    if ($method !== $requiredMethod) {
+        header('Allow: ' . $requiredMethod);
+
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Method not allowed.',
+        ], 405);
+    }
+
+    if ($method === 'POST' && !SessionManager::verifyCsrf()) {
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'CSRF token haipo au si sahihi. Pata token mpya kisha jaribu tena.',
+        ], 419);
+    }
+
+    if ($path === '/api/auth/logout') {
+        AuthController::logout();
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+
+        if ($path === '/api/auth/register') {
+            AuthController::register($pdo, Request::json());
+        }
+
+        if ($path === '/api/auth/login') {
+            AuthController::login($pdo, Request::json());
+        }
+
+        if ($path === '/api/auth/me') {
+            AuthController::me($pdo);
+        }
+    } catch (Throwable $exception) {
+        error_log('Authentication request failed: ' . $exception->getMessage());
+
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Huduma haipatikani kwa sasa. Tafadhali jaribu tena.',
+        ], 503);
+    }
 }
 
 JsonResponse::send([
