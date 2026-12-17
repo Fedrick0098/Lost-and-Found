@@ -290,3 +290,34 @@ body[data-theme="dark"] .status-pill.bad { background: #442a28; color: #e5a29a; 
   .theme-control { gap: .1rem; }
   .theme-control button { font-size: .7rem; }
 }
+
+
+/* Bootstrap 5.0.2 uses component classes rather than the newer button variables. */
+.btn-success, .btn-success:focus {
+  color: #fff;
+  background-color: var(--brand);
+  border-color: var(--brand);
+}
+.btn-success:hover, .btn-success:active {
+  color: #fff;
+  background-color: var(--brand-dark);
+  border-color: var(--brand-dark);
+}
+.btn-outline-success {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.btn-outline-success:hover, .btn-outline-success:active {
+  color: #fff;
+  background-color: var(--brand);
+  border-color: var(--brand);
+}
+.text-secondary, .text-muted { color: var(--muted) !important; }
+body[data-theme="dark"] .auth-aside {
+  background: linear-gradient(145deg, #39251f, #563126);
+}
+body[data-theme="dark"] .auth-aside .text-white-50 { color: #cbbab1 !important; }
+.btn:focus-visible, .theme-control button:focus-visible, a:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent);
+  outline-offset: 3px;
+}
