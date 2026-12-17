@@ -253,6 +253,14 @@ try {
   await adminMobile.locator('#matching-settings-form').waitFor({ state: 'visible' });
   check('Admin can open Matching Engine settings on a mobile viewport', true);
 
+  await openMobileNav(adminMobile, 'groups');
+  await adminMobile.getByRole('heading', { name: 'Usimamizi wa Groups za Mfumo' }).waitFor();
+  check('Admin group creation form remains usable on a mobile viewport',
+    await adminMobile.locator('#platform-group-name').isVisible() &&
+    await adminMobile.locator('[data-action="create-platform-group"]').isVisible());
+  check('Admin groups screen fits a 390px mobile viewport without horizontal overflow',
+    await adminMobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+
   process.stdout.write(`Browser smoke E2E passed: ${checks.length} checks.\n`);
 } finally {
   await browser.close();
