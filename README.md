@@ -5,7 +5,7 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 ## Technology direction
 
 - Frontend: HTML5, CSS3, JavaScript, Bootstrap 5 (local assets; no CDN dependency).
-- Backend: PHP with PDO and REST-style endpoints.
+- Backend: PHP 8.0+ with PDO and REST-style endpoints.
 - Database: MySQL.
 - Matching: a modular attribute-scoring engine; Python is optional and will only be introduced if testing demonstrates a clear need.
 - Notifications: in-app notifications are the baseline. SMS and WhatsApp are optional integrations subject to supported APIs, permissions, availability, and cost.
@@ -27,6 +27,18 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 4. The PHP application uses PDO. Ensure the `pdo_mysql` extension is enabled.
 
 The initial database schema is a foundation; application modules and API endpoints will be added incrementally.
+
+## Running the API locally
+
+From the repository root, start PHP's built-in development server:
+
+```bash
+php -S 127.0.0.1:8000 backend/public/index.php
+```
+
+The API health endpoint is `GET http://127.0.0.1:8000/api/health`. It returns HTTP 200 when the database connection is available, or HTTP 503 when the API is running but the database is unavailable. For Apache/XAMPP, configure `backend/public` as the web document root and ensure `mod_rewrite` is enabled for the included `.htaccess` rules.
+
+This endpoint is a connectivity check only; it does not replace application-level tests.
 
 ## Core workflow
 
