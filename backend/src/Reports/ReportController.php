@@ -211,7 +211,7 @@ final class ReportController
     /**
      * @param array<string, mixed> $input
      */
-    private static function stringValue(array $input, string $key, bool $required = true): ?string|false
+    private static function stringValue(array $input, string $key, bool $required = true): string|false|null
     {
         if (!array_key_exists($key, $input) || $input[$key] === null) {
             return $required ? null : null;
