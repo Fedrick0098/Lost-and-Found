@@ -157,11 +157,16 @@ final class AdminController
         array $input
     ): void {
         $status = $input['account_status'] ?? null;
+        $requestedRole = $input['role'] ?? null;
 
-        if (!is_string($status) || !in_array($status, ['active', 'suspended'], true)) {
+        if (!is_string($status) || !in_array($status, ['active', 'suspended'], true)
+            || ($requestedRole !== null
+                && (!is_string($requestedRole)
+                    || !in_array($requestedRole, ['student', 'officer'], true)
+                    || $status !== 'active'))) {
             JsonResponse::send([
                 'success' => false,
-                'message' => 'Hali ya akaunti hairuhusiwi. Tumia active au suspended.',
+                'message' => 'Hali au role ya akaunti si sahihi.',
             ], 422);
         }
 
@@ -213,11 +218,36 @@ final class AdminController
                 }
             }
 
+            if ($requestedRole !== null && $target['account_status'] !== 'pending') {
+                $pdo->rollBack();
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Role inaweza kuchaguliwa wakati wa kuidhinisha akaunti inayosubiri pekee.',
+                ], 409);
+            }
+
+            $roleId = null;
+            if ($requestedRole !== null) {
+                $roleStatement = $pdo->prepare(
+                    'SELECT id FROM roles WHERE name = :role LIMIT 1'
+                );
+                $roleStatement->execute(['role' => $requestedRole]);
+                $roleId = $roleStatement->fetchColumn();
+
+                if ($roleId === false) {
+                    throw new \\RuntimeException('Configured role was not found.');
+                }
+            }
+
             $updateStatement = $pdo->prepare(
-                'UPDATE users SET account_status = :status WHERE id = :user_id'
+                'UPDATE users
+                 SET account_status = :status,
+                     role_id = COALESCE(:role_id, role_id)
+                 WHERE id = :user_id'
             );
             $updateStatement->execute([
                 'status' => $status,
+                'role_id' => $roleId,
                 'user_id' => $targetUserId,
             ]);
 
@@ -233,8 +263,39 @@ final class AdminController
                 'details' => json_encode([
                     'previous_status' => $target['account_status'],
                     'new_status' => $status,
+                    'assigned_role' => $requestedRole,
                 ], JSON_THROW_ON_ERROR),
             ]);
+
+            if ($requestedRole !== null && $target['role'] !== $requestedRole) {
+                $roleLog = $pdo->prepare(
+                    'INSERT INTO admin_activity_logs
+                        (actor_user_id, target_user_id, action, details)
+                     VALUES (:actor_id, :target_id, \'user_role_changed\', :details)'
+                );
+                $roleLog->execute([
+                    'actor_id' => $adminId,
+                    'target_id' => $targetUserId,
+                    'details' => json_encode([
+                        'previous_role' => $target['role'],
+                        'new_role' => $requestedRole,
+                    ], JSON_THROW_ON_ERROR),
+                ]);
+            }
+
+            if ($target['account_status'] === 'pending' && $status === 'active') {
+                $notify = $pdo->prepare(
+                    'INSERT INTO notifications (user_id, event_type, title, message)
+                     VALUES (:user_id, \'account_approved\', :title, :message)'
+                );
+                $notify->execute([
+                    'user_id' => $targetUserId,
+                    'title' => 'Akaunti imeidhinishwa',
+                    'message' => $requestedRole === 'officer'
+                        ? 'Akaunti yako imeidhinishwa na umepewa nafasi ya Officer.'
+                        : 'Akaunti yako imeidhinishwa. Sasa unaweza kuingia kwenye mfumo.',
+                ]);
+            }
 
             $pdo->commit();
         } catch (Throwable $exception) {
@@ -258,6 +319,7 @@ final class AdminController
             'data' => [
                 'user_id' => $targetUserId,
                 'account_status' => $status,
+                'role' => $requestedRole,
             ],
         ]);
     }
