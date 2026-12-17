@@ -223,7 +223,7 @@ final class ReportController
     /**
      * @param array<string, mixed> $input
      */
-    private static function optionalString(array $input, string $key): ?string|false
+    private static function optionalString(array $input, string $key): string|false|null
     {
         if (!array_key_exists($key, $input) || $input[$key] === null || $input[$key] === '') {
             return null;
