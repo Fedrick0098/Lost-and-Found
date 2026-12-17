@@ -40,6 +40,24 @@ if ($path === '') {
     $path = '/';
 }
 
+// The built-in PHP server uses this file as a router; let it serve local assets directly.
+if (PHP_SAPI === 'cli-server' && $method === 'GET') {
+    if ($path === '/') {
+        header('Content-Type: text/html; charset=utf-8');
+        readfile(__DIR__ . '/index.html');
+        exit;
+    }
+
+    $publicRoot = realpath(__DIR__);
+    $requestedFile = realpath(__DIR__ . $path);
+
+    if ($publicRoot !== false && $requestedFile !== false
+        && str_starts_with($requestedFile, $publicRoot . DIRECTORY_SEPARATOR)
+        && is_file($requestedFile)) {
+        return false;
+    }
+}
+
 if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || str_starts_with($path, '/api/notifications') || str_starts_with($path, '/api/matches') || $path === '/api/reports') {
     SessionManager::start();
 }
