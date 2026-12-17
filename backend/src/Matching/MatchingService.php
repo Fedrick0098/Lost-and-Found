@@ -10,8 +10,8 @@ use Throwable;
 final class MatchingService
 {
     private const MINIMUM_SCORE = 30.0;
-    private const CANDIDATE_WINDOW_DAYS = 30;
-    private const CANDIDATE_LIMIT = 100;
+    private const CANDIDATE_WINDOW_DAYS = 90;
+    private const CANDIDATE_LIMIT = 200;
 
     /**
      * Generate suggestions for a newly submitted report.
@@ -156,7 +156,7 @@ final class MatchingService
             }
         }
 
-        $timeSimilarity = self::similarity(
+        $timeSimilarity = self::timeSimilarity(
             (string) ($first['approximate_time'] ?? ''),
             (string) ($second['approximate_time'] ?? '')
         );
@@ -201,6 +201,10 @@ final class MatchingService
         }
     }
 
+    /**
+     * Hybrid lexical similarity: bilingual normalization, Dice overlap and
+     * containment. It tolerates short/long descriptions and common synonyms.
+     */
     private static function similarity(string $first, string $second): float
     {
         $firstTokens = self::tokens($first);
@@ -211,9 +215,12 @@ final class MatchingService
         }
 
         $intersection = count(array_intersect($firstTokens, $secondTokens));
-        $union = count(array_unique(array_merge($firstTokens, $secondTokens)));
+        $firstCount = count($firstTokens);
+        $secondCount = count($secondTokens);
+        $dice = (2.0 * $intersection) / ($firstCount + $secondCount);
+        $containment = $intersection / min($firstCount, $secondCount);
 
-        return $union === 0 ? 0.0 : $intersection / $union;
+        return min(1.0, (0.7 * $dice) + (0.3 * $containment));
     }
 
     /**
@@ -222,10 +229,70 @@ final class MatchingService
     private static function tokens(string $value): array
     {
         $normalized = mb_strtolower(trim($value), 'UTF-8');
-        $normalized = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $normalized) ?? '';
-        $parts = preg_split('/\s+/u', $normalized, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $normalized = strtr($normalized, [
+            'á' => 'a', 'à' => 'a', 'é' => 'e', 'è' => 'e',
+            'í' => 'i', 'ì' => 'i', 'ó' => 'o', 'ò' => 'o',
+            'ú' => 'u', 'ù' => 'u',
+        ]);
+        $normalized = preg_replace('/[^\\p{L}\\p{N}]+/u', ' ', $normalized) ?? '';
+        $parts = preg_split('/\\s+/u', $normalized, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
-        return array_values(array_unique($parts));
+        $synonyms = [
+            'simu' => 'phone', 'mobile' => 'phone', 'handset' => 'phone',
+            'mkononi' => 'phone', 'cellphone' => 'phone', 'smartphone' => 'phone',
+            'nyeusi' => 'black', 'meusi' => 'black',
+            'nyeupe' => 'white', 'eupe' => 'white',
+            'nyekundu' => 'red', 'kikokotoo' => 'calculator',
+            'mkoba' => 'bag', 'begi' => 'bag', 'mfuko' => 'bag',
+            'kompyuta' => 'computer', 'tarakilishi' => 'computer',
+            'daftari' => 'notebook', 'madaftari' => 'notebook',
+            'kalamu' => 'pen', 'peni' => 'pen',
+            'funguo' => 'keys', 'ufunguo' => 'keys',
+            'viatu' => 'shoes', 'kiatu' => 'shoes',
+            'chupa' => 'bottle', 'maji' => 'water',
+            'redio' => 'radio', 'saa' => 'watch',
+        ];
+        $stopWords = [
+            'ya', 'wa', 'za', 'kwa', 'na', 'katika', 'kwenye', 'ni', 'la',
+            'the', 'a', 'an', 'and', 'or', 'of', 'at', 'in', 'on', 'with',
+            'my', 'i', 'was', 'is', 'to', 'from', 'near', 'after', 'before',
+            'found', 'lost', 'imepotea', 'nimepoteza', 'imepatikana',
+        ];
+
+        $tokens = [];
+        foreach ($parts as $part) {
+            if (in_array($part, $stopWords, true)) {
+                continue;
+            }
+            $token = $synonyms[$part] ?? $part;
+            $tokens[] = $token;
+        }
+
+        return array_values(array_unique($tokens));
+    }
+
+    private static function timeSimilarity(string $first, string $second): float
+    {
+        $firstMinutes = self::minutesOfDay($first);
+        $secondMinutes = self::minutesOfDay($second);
+
+        if ($firstMinutes === null || $secondMinutes === null) {
+            return 0.0;
+        }
+
+        $difference = abs($firstMinutes - $secondMinutes);
+        $difference = min($difference, 1440 - $difference);
+
+        return max(0.0, 1.0 - ($difference / 180.0));
+    }
+
+    private static function minutesOfDay(string $time): ?int
+    {
+        if (!preg_match('/^([01]\\d|2[0-3]):([0-5]\\d)(?::[0-5]\\d)?$/', trim($time), $matches)) {
+            return null;
+        }
+
+        return ((int) $matches[1] * 60) + (int) $matches[2];
     }
 
     private static function daysApart(string $first, string $second): ?int
