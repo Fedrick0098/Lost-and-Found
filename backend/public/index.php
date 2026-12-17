@@ -32,6 +32,7 @@ require_once __DIR__ . '/../src/Claims/ClaimController.php';
 require_once __DIR__ . '/../src/Officer/OfficerClaimController.php';
 require_once __DIR__ . '/../src/Notifications/NotificationController.php';
 require_once __DIR__ . '/../src/Communications/CommunicationController.php';
+require_once __DIR__ . '/../src/Communications/WhatsAppShareMessage.php';
 require_once __DIR__ . '/../src/Matching/MemberMatchController.php';
 
 header('X-Content-Type-Options: nosniff');
