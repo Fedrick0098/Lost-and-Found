@@ -227,7 +227,7 @@ check('Completed handover marks the Finder report as returned', () => {
 
 const throttledLogin = new ApiSession('throttled-login');
 await throttledLogin.initializeCsrf();
-for (let attempt = 0; attempt < 6; attempt += 1) {
+for (let attempt = 0; attempt < 26; attempt += 1) {
   const denied = await throttledLogin.request('POST', '/api/auth/login', {
     email: `invalid-${attempt}@http-e2e.test`,
     password: 'Incorrect-Password-2026!',
