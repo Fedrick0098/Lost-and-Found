@@ -10,6 +10,7 @@ declare(strict_types=1);
  * actual front controller and authenticated Student/Admin API workflows.
  */
 
+require_once __DIR__ . '/../src/Matching/MatchingSettings.php';
 require_once __DIR__ . '/../src/Matching/MatchingService.php';
 require_once __DIR__ . '/../src/Security/RateLimiter.php';
 
@@ -118,6 +119,20 @@ $insertUser->execute([
     'password_hash' => password_hash('integration-only-password', PASSWORD_DEFAULT),
 ]);
 $adminId = (int) $pdo->lastInsertId();
+
+$matchingSettings = MatchingSettings::defaults();
+$matchingSettings['candidate_window_days'] = 45;
+$matchingSettings['candidate_limit'] = 150;
+$matchingSettings['minimum_score'] = 30.0;
+MatchingSettings::save($pdo, $adminId, $matchingSettings);
+$reloadedMatchingSettings = MatchingSettings::load($pdo);
+integrationExpect(
+    $reloadedMatchingSettings['candidate_window_days'] === 45
+        && $reloadedMatchingSettings['candidate_limit'] === 150,
+    'Admin matching settings must persist and reload from MySQL.'
+);
+
+
 
 $insertReport = $pdo->prepare(
     'INSERT INTO reports
