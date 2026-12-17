@@ -73,6 +73,24 @@
     return payload.data || {};
   }
 
+
+  async function uploadReportImage(reportId, file) {
+    const headers = { Accept: 'application/json', 'X-CSRF-Token': await ensureCsrf() };
+    const formData = new FormData();
+    formData.append('image', file);
+    const response = await fetch('/api/reports/' + encodeURIComponent(reportId) + '/attachments', {
+      method: 'POST',
+      headers,
+      credentials: 'same-origin',
+      body: formData
+    });
+    let payload;
+    try { payload = await response.json(); }
+    catch (error) { throw new Error('Server imerudisha majibu yasiyo sahihi wakati wa kupakia picha.'); }
+    if (!response.ok || payload.success === false) throw new Error(payload.message || 'Picha haikupakiwa.');
+    return payload.data || {};
+  }
+
   function showLoading(message = 'Inapakia taarifa...') {
     document.getElementById('main-content').innerHTML =
       '<div class="panel empty-state"><span class="spinner-border spinner-border-sm text-success me-2"></span>' +
@@ -355,7 +373,7 @@
     const main = document.getElementById('main-content');
     const data = await api('/api/reports/categories');
     main.innerHTML = heading('Ripoti kitu', 'Jaza taarifa sahihi kadri unavyoweza. Taarifa za siri za umiliki zitaonekana kwa Officer pekee.') +
-      '<form id="report-form" class="panel"><div class="row g-3">' +
+      '<form id="report-form" class="panel" enctype="multipart/form-data"><div class="row g-3">' +
       '<div class="col-md-6"><label class="form-label" for="report-type">Aina ya ripoti</label><select class="form-select" id="report-type" name="report_type"><option value="lost">Nimepoteza kitu</option><option value="found">Nimepata kitu</option></select></div>' +
       '<div class="col-md-6"><label class="form-label" for="category-id">Aina ya kitu</label><select class="form-select" id="category-id" name="category_id" required><option value="">Chagua aina</option>' +
       data.categories.map((category) => '<option value="' + escapeHtml(category.id) + '">' + escapeHtml(category.name) + '</option>').join('') +
@@ -367,6 +385,7 @@
       '<div class="col-md-6"><label class="form-label" for="location">Mahali kilipopotea/kupatikana</label><input class="form-control" id="location" name="location" maxlength="180" required></div>' +
       '<div class="col-md-6"><label class="form-label" for="approx-time">Muda (hiari)</label><input class="form-control" type="time" id="approx-time" name="approximate_time"></div>' +
       '<div class="col-12"><label class="form-label" for="distinctive">Alama za kipekee (hiari)</label><textarea class="form-control" id="distinctive" name="distinctive_features" rows="2" maxlength="2000"></textarea></div>' +
+      '<div class="col-12"><label class="form-label" for="report-image">Picha ya kitu (hiari)</label><input class="form-control" type="file" id="report-image" name="image" accept="image/jpeg,image/png,image/webp"><div class="form-text">JPG, PNG au WEBP; ukubwa usizidi MB 5. Epuka kuweka siri ya umiliki kwenye picha inayoonekana kwa wengine.</div></div>' +
       '<div class="col-12" id="ownership-field"><div class="secret-panel"><label class="form-label" for="ownership-clue">Siri ya kuthibitisha umiliki</label><textarea class="form-control" id="ownership-clue" name="ownership_clue" rows="2" maxlength="2000" placeholder="Mfano: alama ya ndani, sticker iliyofichika au kitu kilichomo ndani."></textarea><div class="small mt-2">Hii haitatangazwa kwenye ripoti. Officer pekee ndiye atakayeiona wakati wa uhakiki.</div></div></div>' +
       '<div class="col-12 d-none" id="custody-field"><label class="form-label" for="custody-location">Kitu kimehifadhiwa wapi?</label><input class="form-control" id="custody-location" name="custody_location" maxlength="180" placeholder="Mfano: Ofisi ya Lost & Found"></div>' +
       '<div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" data-action="navigate" data-tab="reports">Ghairi</button><button type="submit" class="btn btn-success">Tuma ripoti</button></div></div></form>';
@@ -576,7 +595,10 @@
     }
     if (form.id === 'report-form') {
       event.preventDefault();
-      const body = Object.fromEntries(new FormData(form).entries());
+      const formData = new FormData(form);
+      const image = formData.get('image');
+      const body = Object.fromEntries(formData.entries());
+      delete body.image;
       body.category_id = Number(body.category_id);
       body.colour ||= null; body.brand_model ||= null; body.distinctive_features ||= null;
       body.approximate_time ||= null; body.ownership_clue ||= null; body.custody_location ||= null;
@@ -584,7 +606,16 @@
       button.disabled = true; button.textContent = 'Inahifadhi...';
       try {
         const data = await api('/api/reports', { method: 'POST', body });
-        toast('Ripoti imepokelewa. Reference: ' + data.reference_code);
+        if (image instanceof File && image.size > 0) {
+          try {
+            await uploadReportImage(data.id, image);
+            toast('Ripoti na picha vimepokelewa. Reference: ' + data.reference_code);
+          } catch (uploadError) {
+            toast('Ripoti imehifadhiwa (' + data.reference_code + '), lakini picha haikupakiwa: ' + uploadError.message, 'error');
+          }
+        } else {
+          toast('Ripoti imepokelewa. Reference: ' + data.reference_code);
+        }
         state.cache = {};
         loadTab('reports');
       } catch (error) {
