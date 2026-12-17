@@ -289,11 +289,11 @@
     if (state.user.role === 'admin') return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zote'], ['matches', '◎', 'Ulinganishaji'],
       ['claims', '✓', 'Uhakiki wa madai'], ['pending', '♙', 'Akaunti zinazosubiri'],
-      ['whatsapp', '◉', 'Usambazaji WhatsApp'], ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya usimamizi'], ['notifications', '♧', 'Taarifa']
+      ['groups', '▦', 'Groups za mfumo'], ['whatsapp', '◉', 'Usambazaji WhatsApp'], ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya usimamizi'], ['notifications', '♧', 'Taarifa']
     ];
     return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zangu'], ['create', '+', 'Ripoti kitu'],
-      ['matches', '◎', 'Possible matches'], ['claims', '✓', 'Claims zangu'], ['announcements', '▣', 'Matangazo'], ['notifications', '♧', 'Taarifa']
+      ['matches', '◎', 'Possible matches'], ['groups', '▦', 'Groups za chuo'], ['claims', '✓', 'Claims zangu'], ['announcements', '▣', 'Matangazo'], ['notifications', '♧', 'Taarifa']
     ];
   }
 
@@ -367,6 +367,7 @@
           emptyState('▤', 'Hakuna ripoti bado', 'Anza kwa kutuma taarifa ya kitu kilichopotea au kupatikana.', '<button class="btn btn-success mt-3" data-action="navigate" data-tab="create">Tengeneza ripoti</button>'));
       return;
     }
+    if (tab === 'groups') { await renderStudentPlatformGroups(); return; }
     if (tab === 'create') { await renderReportForm(); return; }
     if (tab === 'matches') {
       const data = await api('/api/matches/mine');
@@ -664,11 +665,86 @@
         }).join('') : emptyState('▤', 'Hakuna historia bado', 'Mabadiliko ya akaunti yataonekana hapa.'));
       return;
     }
+    if (tab === 'groups') { await renderAdminPlatformGroups(); return; }
     if (tab === 'whatsapp') { await renderAdminWhatsAppReports(); return; }
     if (tab === 'announcements') { await renderAdminAnnouncements(); return; }
     if (tab === 'notifications') { await renderNotifications(); return; }
   }
 
+
+  async function renderAdminPlatformGroups() {
+    const [groupData, courseData] = await Promise.all([
+      api('/api/admin/groups'),
+      api('/api/courses')
+    ]);
+    const groups = groupData.groups || [];
+    const courses = courseData.courses || [];
+    const courseOptions = '<option value="">Groups zote za chuo</option>' + courses.map((course) =>
+      '<option value="' + escapeHtml(course.id) + '">' +
+      escapeHtml(course.code + ' — ' + course.name) + '</option>'
+    ).join('');
+    const cards = groups.map((group) =>
+      '<article class="data-card d-flex flex-wrap justify-content-between align-items-center gap-2">' +
+      '<div><h3 class="mb-1">' + escapeHtml(group.name) + '</h3>' +
+      '<div class="data-meta">' + escapeHtml(group.course_code || 'Chuo kizima') +
+      ' · ' + escapeHtml(group.member_count) + ' wanachama · ' +
+      escapeHtml(group.report_count) + ' taarifa</div>' +
+      (group.description ? '<p class="data-description mb-0">' + escapeHtml(group.description) + '</p>' : '') +
+      '</div><button type="button" class="btn btn-sm btn-outline-danger" data-action="delete-platform-group" data-group="' +
+      escapeHtml(group.id) + '" data-name="' + escapeHtml(group.name) + '">Futa group</button></article>'
+    ).join('');
+
+    document.getElementById('main-content').innerHTML =
+      heading('Centralized Groups Management', 'Tengeneza na simamia communication groups za ndani ya RUCU Lost & Found.') +
+      '<div class="alert alert-info small">Haya ni makundi ya ndani ya mfumo, si WhatsApp groups. Ripoti mpya huingia kwenye groups zote zinazotumika; Matching Intelligence Engine hulinganisha taarifa kutoka database nzima, hata zikitoka groups tofauti.</div>' +
+      '<section class="panel mb-4"><h3 class="section-title">Tengeneza group jipya</h3>' +
+      '<div class="row g-3"><div class="col-md-5"><label class="form-label" for="platform-group-name">Jina la group</label>' +
+      '<input class="form-control" id="platform-group-name" maxlength="120" placeholder="Mfano: BCS" required></div>' +
+      '<div class="col-md-4"><label class="form-label" for="platform-group-course">Walengwa</label>' +
+      '<select class="form-select" id="platform-group-course">' + courseOptions + '</select></div>' +
+      '<div class="col-md-3"><label class="form-label" for="platform-group-description">Maelezo (hiari)</label>' +
+      '<input class="form-control" id="platform-group-description" maxlength="500" placeholder="Wanachuo wa BCS"></div></div>' +
+      '<button type="button" class="btn btn-success mt-3" data-action="create-platform-group">Tengeneza group</button></section>' +
+      '<section><div class="d-flex justify-content-between align-items-center mb-2"><h3 class="section-title">Groups zilizopo (' +
+      groups.length + ')</h3><button class="btn btn-sm btn-outline-secondary" data-action="reload-tab">Onyesha upya</button></div>' +
+      (cards || emptyState('▦', 'Hakuna group bado', 'Tengeneza group la kwanza kwa kutumia fomu hapo juu.')) + '</section>';
+  }
+
+  async function renderStudentPlatformGroups() {
+    const data = await api('/api/groups');
+    const groups = data.groups || [];
+    const cards = groups.map((group) =>
+      '<button type="button" class="data-card text-start w-100" data-action="open-platform-group" data-group="' +
+      escapeHtml(group.id) + '">' +
+      '<div class="d-flex justify-content-between align-items-center gap-2"><h3 class="mb-1">' +
+      escapeHtml(group.name) + '</h3><span class="badge bg-success">Fungua</span></div>' +
+      '<div class="data-meta">' + escapeHtml(group.course_code || 'Chuo kizima') +
+      ' · ' + escapeHtml(group.member_count) + ' wanachama · ' +
+      escapeHtml(group.report_count) + ' taarifa</div>' +
+      (group.description ? '<p class="data-description mb-0 mt-2">' + escapeHtml(group.description) + '</p>' : '') +
+      '</button>'
+    ).join('');
+    document.getElementById('main-content').innerHTML =
+      heading('Groups za chuo', 'Taarifa za lost and found zinazosambazwa kwenye makundi yako.') +
+      (cards || emptyState('▦', 'Bado hujaunganishwa na group', 'Msimamizi ataweka groups kulingana na course yako.'));
+  }
+
+  async function renderStudentPlatformGroupReports(groupId) {
+    const data = await api('/api/groups/' + encodeURIComponent(groupId) + '/reports');
+    const reports = data.reports || [];
+    document.getElementById('main-content').innerHTML =
+      heading(data.group.name, 'Ripoti zilizoshirikishwa kwenye group hili.',
+        '<button class="btn btn-sm btn-outline-secondary" data-action="navigate" data-tab="groups">Rudi kwenye groups</button>') +
+      '<div class="alert alert-info small">Taarifa hizi ni za kuonekana kwa wanachama. Siri za umiliki na maelezo ya ndani ya uhakiki hayajumuishwi.</div>' +
+      (reports.length ? reports.map((report) =>
+        '<article class="data-card"><div class="d-flex justify-content-between gap-2"><h3>' +
+        escapeHtml(report.item_name) + '</h3>' + pill(report.status) + '</div>' +
+        '<div class="data-meta">' + escapeHtml(report.reference_code) + ' · ' +
+        (report.report_type === 'lost' ? 'Kimepotea' : 'Kimepatikana') + ' · ' +
+        escapeHtml(report.location) + ' · ' + escapeHtml(report.incident_date) + '</div>' +
+        '<p class="data-description mt-2">' + escapeHtml(report.description) + '</p></article>'
+      ).join('') : emptyState('▤', 'Hakuna ripoti bado', 'Ripoti mpya zikishawasilishwa zitaonekana hapa.'));
+  }
 
   async function renderAdminWhatsAppReports() {
     const [data, groupData] = await Promise.all([
@@ -950,6 +1026,31 @@
           if (!copied) throw new Error('Ujumbe haujanakiliwa. Jaribu tena.');
         }
         toast('Ujumbe umenakiliwa. Unaweza kuupaste WhatsApp.');
+        return;
+      }
+      if (action === 'create-platform-group') {
+        const name = document.getElementById('platform-group-name')?.value?.trim() || '';
+        const description = document.getElementById('platform-group-description')?.value?.trim() || '';
+        const courseId = document.getElementById('platform-group-course')?.value || '';
+        if (!name) throw new Error('Andika jina la group.');
+        await api('/api/admin/groups', {
+          method: 'POST',
+          body: { name, description, course_id: courseId || null }
+        });
+        toast('Group la mfumo limeundwa.');
+        loadTab('groups');
+        return;
+      }
+      if (action === 'delete-platform-group') {
+        const groupName = control.dataset.name || 'group hili';
+        if (!window.confirm('Una uhakika unataka kufuta group "' + groupName + '"? Ripoti kuu hazitafutwa.')) return;
+        await api('/api/admin/groups/' + encodeURIComponent(control.dataset.group), { method: 'DELETE' });
+        toast('Group limefutwa.');
+        loadTab('groups');
+        return;
+      }
+      if (action === 'open-platform-group') {
+        await renderStudentPlatformGroupReports(control.dataset.group);
         return;
       }
       if (action === 'create-whatsapp-group') {
