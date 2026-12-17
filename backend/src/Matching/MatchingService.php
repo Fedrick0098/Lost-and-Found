@@ -20,7 +20,7 @@ final class MatchingService
     public static function generateForReport(PDO $pdo, int $reportId): int
     {
         $sourceStatement = $pdo->prepare(
-            'SELECT id, category_id, report_type, item_name, description,
+            'SELECT id, user_id, reference_code, category_id, report_type, item_name, description,
                     colour, brand_model, distinctive_features, incident_date,
                     approximate_time, location
              FROM reports
@@ -40,7 +40,7 @@ final class MatchingService
         $dateTo = $date->modify('+' . self::CANDIDATE_WINDOW_DAYS . ' days')->format('Y-m-d');
 
         $candidateStatement = $pdo->prepare(
-            "SELECT id, category_id, report_type, item_name, description,
+            "SELECT id, user_id, reference_code, category_id, report_type, item_name, description,
                     colour, brand_model, distinctive_features, incident_date,
                     approximate_time, location
              FROM reports
@@ -90,6 +90,30 @@ final class MatchingService
                 'score' => $result['score'],
                 'reasons' => json_encode($result['reasons'], JSON_THROW_ON_ERROR),
             ]);
+
+            // Notify the owner only when this pair is first created. Updating an
+            // existing suggestion must not generate repeated notifications.
+            if ($insertMatch->rowCount() === 1) {
+                $lostReport = $source['report_type'] === 'lost' ? $source : $candidate;
+                $foundReport = $source['report_type'] === 'found' ? $source : $candidate;
+
+                $notification = $pdo->prepare(
+                    'INSERT INTO notifications (
+                        user_id, event_type, title, message, related_report_id
+                     ) VALUES (
+                        :user_id, :event_type, :title, :message, :related_report_id
+                     )'
+                );
+                $notification->execute([
+                    'user_id' => (int) $lostReport['user_id'],
+                    'event_type' => 'possible_match',
+                    'title' => 'Kuna kitu kinachoweza kufanana na ripoti yako',
+                    'message' => 'Kitu kipya kilichopatikana kinaweza kufanana na taarifa yako. Reference: '
+                        . $foundReport['reference_code']
+                        . '. Ingia kwenye mfumo uangalie pendekezo na uwasilishe claim ikiwa unakitambua.',
+                    'related_report_id' => $foundReportId,
+                ]);
+            }
 
             $saved += $insertMatch->rowCount() > 0 ? 1 : 0;
         }
