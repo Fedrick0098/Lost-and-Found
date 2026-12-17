@@ -29,7 +29,7 @@ require_once __DIR__ . '/../src/Officer/OfficerController.php';
 require_once __DIR__ . '/../src/Officer/MatchController.php';
 require_once __DIR__ . '/../src/Claims/ClaimController.php';
 require_once __DIR__ . '/../src/Officer/OfficerClaimController.php';
-require_once __DIR__ . '/../src/Notifications/NotificationController.php';
+require_once __DIR__ . '/../src/Notifications/NotificationController.php';\nrequire_once __DIR__ . '/../src/Communications/CommunicationController.php';
 require_once __DIR__ . '/../src/Matching/MemberMatchController.php';
 
 header('X-Content-Type-Options: nosniff');
@@ -60,7 +60,7 @@ if (PHP_SAPI === 'cli-server' && $method === 'GET') {
     }
 }
 
-if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || str_starts_with($path, '/api/notifications') || str_starts_with($path, '/api/matches') || $path === '/api/reports') {
+if (str_starts_with($path, '/api/courses') || str_starts_with($path, '/api/announcements') || str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/') || str_starts_with($path, '/api/officer/') || str_starts_with($path, '/api/claims') || str_starts_with($path, '/api/notifications') || str_starts_with($path, '/api/matches') || $path === '/api/reports') {
     SessionManager::start();
 }
 
@@ -497,6 +497,47 @@ if ($officerClaimsRoute || $officerClaimShow || $officerClaimDecision || $office
     }
 }
 
+
+
+$coursesRoute = $path === '/api/courses';
+if ($coursesRoute) {
+    if ($method !== 'GET') {
+        header('Allow: GET');
+        JsonResponse::send(['success' => false, 'message' => 'Method not allowed.'], 405);
+    }
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        CommunicationController::courses($pdo);
+    } catch (Throwable $exception) {
+        error_log('Course list request failed: ' . $exception->getMessage());
+        JsonResponse::send(['success' => false, 'message' => 'Orodha ya course haipatikani.'], 503);
+    }
+}
+
+$announcementsRoute = $path === '/api/announcements';
+if ($announcementsRoute) {
+    if (!in_array($method, ['GET', 'POST'], true)) {
+        header('Allow: GET, POST');
+        JsonResponse::send(['success' => false, 'message' => 'Method not allowed.'], 405);
+    }
+    if ($method === 'POST' && !SessionManager::verifyCsrf()) {
+        JsonResponse::send(['success' => false, 'message' => 'CSRF token haipo au si sahihi.'], 419);
+    }
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $user = AuthGuard::requireRole($pdo, ['student', 'officer', 'admin']);
+        if ($method === 'GET') {
+            CommunicationController::announcements($pdo, $user);
+        }
+        $admin = AuthGuard::requireRole($pdo, ['admin']);
+        CommunicationController::createAnnouncement($pdo, (int) $admin['id'], Request::json());
+    } catch (Throwable $exception) {
+        error_log('Announcement request failed: ' . $exception->getMessage());
+        JsonResponse::send(['success' => false, 'message' => 'Huduma ya matangazo haipatikani.'], 503);
+    }
+}
 
 $notificationsRoute = $path === '/api/notifications';
 $notificationsReadAllRoute = $path === '/api/notifications/read-all';
