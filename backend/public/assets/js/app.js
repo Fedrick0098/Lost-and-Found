@@ -737,11 +737,11 @@
 
   function officerReportCard(report) {
     return '<article class="data-card"><div class="data-card-head"><div><h3>' +
-      escapeHtml(report.item_name) + '</h3><div class="data-meta">' + escapeHtml(report.reference_code) +
-      ' · ' + escapeHtml(report.reporter_name || '') + ' · ' + escapeHtml(report.report_type) +
+      userText(report.item_name) + '</h3><div class="data-meta">' + userText(report.reference_code) +
+      ' · ' + userText(report.reporter_name || '') + ' · ' + userText(report.report_type) +
       '</div></div>' + pill(report.status) + '</div><div class="data-description">' +
-      escapeHtml(report.description) + '</div>' + reportAttachmentMarkup(report) + '<div class="d-flex justify-content-between align-items-center gap-2"><span class="data-meta">' +
-      escapeHtml(report.location) + ' · ' + escapeHtml(report.incident_date) + '</span><button class="btn btn-sm btn-outline-success" data-action="report-detail" data-report="' +
+      userText(report.description) + '</div>' + reportAttachmentMarkup(report) + '<div class="d-flex justify-content-between align-items-center gap-2"><span class="data-meta">' +
+      userText(report.location) + ' · ' + userText(report.incident_date) + '</span><button class="btn btn-sm btn-outline-success" data-action="report-detail" data-report="' +
       escapeHtml(report.id) + '">Fungua</button></div></article>';
   }
 
@@ -929,11 +929,11 @@
     ).join('');
     const cards = groups.map((group) =>
       '<article class="data-card d-flex flex-wrap justify-content-between align-items-center gap-2">' +
-      '<div><h3 class="mb-1">' + escapeHtml(group.name) + '</h3>' +
-      '<div class="data-meta">' + escapeHtml(group.course_code || 'Chuo kizima') +
+      '<div><h3 class="mb-1">' + userText(group.name) + '</h3>' +
+      '<div class="data-meta">' + userText(group.course_code || 'Chuo kizima') +
       ' · ' + escapeHtml(group.member_count) + ' wanachama · ' +
       escapeHtml(group.report_count) + ' taarifa</div>' +
-      (group.description ? '<p class="data-description mb-0">' + escapeHtml(group.description) + '</p>' : '') +
+      (group.description ? '<p class="data-description mb-0">' + userText(group.description) + '</p>' : '') +
       '</div><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-primary" data-action="manage-platform-group-members" data-group="' +
       escapeHtml(group.id) + '">Wanachama</button><button type="button" class="btn btn-sm btn-outline-danger" data-action="delete-platform-group" data-group="' +
       escapeHtml(group.id) + '" data-name="' + escapeHtml(group.name) + '">Futa group</button></div></article>'
@@ -966,8 +966,8 @@
     ).join('');
     const memberCards = members.map((member) =>
       '<article class="data-card d-flex flex-wrap justify-content-between align-items-center gap-2">' +
-      '<div><h3 class="mb-1">' + escapeHtml(member.full_name) + '</h3><div class="data-meta">' +
-      escapeHtml(member.email) + ' · ' + escapeHtml(member.course_code || 'Bila course') + '</div></div>' +
+      '<div><h3 class="mb-1">' + userText(member.full_name) + '</h3><div class="data-meta">' +
+      userText(member.email) + ' · ' + userText(member.course_code || 'Bila course') + '</div></div>' +
       '<button type="button" class="btn btn-sm btn-outline-danger" data-action="remove-platform-group-member" data-group="' +
       escapeHtml(groupId) + '" data-user="' + escapeHtml(member.id) + '" data-name="' +
       escapeHtml(member.full_name) + '">Ondoa</button></article>'
@@ -975,7 +975,7 @@
 
     document.getElementById('main-content').innerHTML =
       heading('Wanachama: ' + group.name, 'Simamia wanafunzi waliopo kwenye group hili.',
-        '<button class="btn btn-sm btn-outline-secondary" data-action="navigate" data-tab="groups">Rudi kwenye groups</button>') +
+        '<button class="btn btn-sm btn-outline-secondary" data-action="navigate" data-tab="groups">Rudi kwenye groups</button>', true) +
       '<section class="panel mb-4"><h3 class="section-title">Ongeza mwanafunzi</h3>' +
       '<div class="row g-2 align-items-end"><div class="col-md-9"><label class="form-label" for="platform-group-add-student">Mwanafunzi</label>' +
       '<select class="form-select" id="platform-group-add-student">' + options + '</select></div>' +
