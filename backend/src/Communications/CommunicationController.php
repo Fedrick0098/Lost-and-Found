@@ -53,6 +53,80 @@ final class CommunicationController
     }
 
 
+
+    /** List WhatsApp groups registered by Admins. */
+    public static function whatsappGroups(PDO $pdo): void
+    {
+        $statement = $pdo->query(
+            'SELECT g.id, g.name, g.description, g.created_at,
+                    u.full_name AS created_by
+             FROM whatsapp_groups g
+             INNER JOIN users u ON u.id = g.created_by
+             ORDER BY g.name ASC'
+        );
+
+        JsonResponse::send([
+            'success' => true,
+            'data' => ['groups' => $statement->fetchAll(PDO::FETCH_ASSOC)],
+        ]);
+    }
+
+    /** Register an existing WhatsApp group in the system directory. */
+    public static function createWhatsAppGroup(PDO $pdo, array $input, int $adminId): void
+    {
+        $name = $input['name'] ?? null;
+        $description = $input['description'] ?? '';
+
+        if (!is_string($name) || !is_string($description)) {
+            JsonResponse::send(['success' => false, 'message' => 'Jaza jina na maelezo ya group kwa usahihi.'], 422);
+        }
+
+        $name = trim($name);
+        $description = trim($description);
+        if (mb_strlen($name) < 3 || mb_strlen($name) > 120 || mb_strlen($description) > 500) {
+            JsonResponse::send(['success' => false, 'message' => 'Jina liwe herufi 3–120 na maelezo yasizidi herufi 500.'], 422);
+        }
+
+        try {
+            $statement = $pdo->prepare(
+                'INSERT INTO whatsapp_groups (name, description, created_by)
+                 VALUES (:name, :description, :created_by)'
+            );
+            $statement->execute([
+                'name' => $name,
+                'description' => $description !== '' ? $description : null,
+                'created_by' => $adminId,
+            ]);
+        } catch (\\PDOException $exception) {
+            if ($exception->getCode() === '23000') {
+                JsonResponse::send(['success' => false, 'message' => 'Group lenye jina hili limeshasajiliwa.'], 409);
+            }
+            throw $exception;
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Group limesajiliwa kwenye mfumo.',
+            'data' => ['group_id' => (int) $pdo->lastInsertId()],
+        ], 201);
+    }
+
+    /** Remove a group from the system directory; past share records remain intact. */
+    public static function deleteWhatsAppGroup(PDO $pdo, int $groupId): void
+    {
+        $statement = $pdo->prepare('DELETE FROM whatsapp_groups WHERE id = :id');
+        $statement->execute(['id' => $groupId]);
+
+        if ($statement->rowCount() === 0) {
+            JsonResponse::send(['success' => false, 'message' => 'Group halipo au tayari limeondolewa.'], 404);
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Group limeondolewa kwenye orodha ya mfumo.',
+        ]);
+    }
+
     /**
      * Record an Admin-confirmed manual WhatsApp share to a named group.
      *
@@ -62,22 +136,21 @@ final class CommunicationController
     public static function recordWhatsAppShare(PDO $pdo, array $input, array $admin): void
     {
         $reportId = filter_var($input['report_id'] ?? null, FILTER_VALIDATE_INT);
-        $groupName = $input['group_name'] ?? null;
+        $groupId = filter_var($input['group_id'] ?? null, FILTER_VALIDATE_INT);
 
         if ($reportId === false || $reportId === null || $reportId < 1
-            || !is_string($groupName)) {
+            || $groupId === false || $groupId === null || $groupId < 1) {
             JsonResponse::send([
                 'success' => false,
-                'message' => 'Chagua ripoti na taja jina la group.',
+                'message' => 'Chagua ripoti na WhatsApp group.',
             ], 422);
         }
 
-        $groupName = trim($groupName);
-        if (mb_strlen($groupName) < 2 || mb_strlen($groupName) > 120) {
-            JsonResponse::send([
-                'success' => false,
-                'message' => 'Jina la group lazima liwe na herufi 2 hadi 120.',
-            ], 422);
+        $group = $pdo->prepare('SELECT name FROM whatsapp_groups WHERE id = :id LIMIT 1');
+        $group->execute(['id' => $groupId]);
+        $groupName = $group->fetchColumn();
+        if (!is_string($groupName)) {
+            JsonResponse::send(['success' => false, 'message' => 'WhatsApp group ulilochagua halipo tena.'], 404);
         }
 
         $report = $pdo->prepare('SELECT id FROM reports WHERE id = :id AND status <> \'archived\' LIMIT 1');
