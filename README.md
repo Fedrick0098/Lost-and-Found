@@ -26,7 +26,7 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 3. Copy `backend/config/database.example.php` to `backend/config/local.php` and adjust the database credentials.
 4. The PHP application uses PDO. Ensure the `pdo_mysql` extension is enabled.
 
-The initial database schema is a foundation; application modules and API endpoints will be added incrementally. For an existing database created before the administrator audit log was added, run `database/migrations/001_create_admin_activity_logs.sql` once instead of importing the full schema again.
+The initial database schema is a foundation; application modules and API endpoints will be added incrementally. For an existing database, run `database/migrations/001_create_admin_activity_logs.sql` and `database/migrations/002_seed_item_categories.sql` once if those changes are not already applied; do not re-import the full schema.
 
 ## Running the API locally
 
@@ -93,3 +93,22 @@ Administrator API routes:
 - `PATCH /api/admin/users/{id}/status` — accepts JSON `{"account_status":"active"}` or `{"account_status":"suspended"}`.
 
 Both routes require an authenticated active administrator. The PATCH request also requires the session CSRF token in `X-CSRF-Token`. Account status changes and their audit records are written in one database transaction. The final active administrator cannot be suspended through this endpoint.
+
+
+## Lost and Found Reports API
+
+Before submitting a lost-item report, configure the encryption key in the PHP application environment. Generate a key once:
+
+```powershell
+php -r "echo base64_encode(random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES)), PHP_EOL;"
+```
+
+Set the generated value as `APP_OWNERSHIP_ENCRYPTION_KEY` in the server environment. Do not commit the key or store it in the public web directory. Back it up securely: losing it makes previously encrypted ownership clues unrecoverable. The PHP sodium extension is required.
+
+- `GET /api/reports/categories` — lists active report categories.
+- `POST /api/reports` — creates a lost or found report. Requires an active signed-in account and the CSRF header.
+- `GET /api/reports/mine` — lists reports submitted by the signed-in user.
+
+The report request accepts `report_type` (`lost` or `found`), `category_id`, `item_name`, `description`, `incident_date` (YYYY-MM-DD), and `location`. Optional attributes are `colour`, `brand_model`, `distinctive_features`, and `approximate_time`. A lost report must include `ownership_clue`; a found report must include `custody_location`.
+
+Ownership clues are encrypted with libsodium before they are stored in `private_ownership_clues`. They are not included in report creation responses or the user's report list. Officer-only clue retrieval is not implemented yet and must be added behind an explicit officer authorization check before any officer interface uses these records.
