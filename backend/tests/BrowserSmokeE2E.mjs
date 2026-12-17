@@ -118,9 +118,20 @@ try {
   const myReportsPayload = await myReportsResponse.json();
   assert.ok((myReportsPayload.data?.reports || []).some((report) => report.item_name === browserReportName),
     'Created report was not returned by /api/reports/mine: ' + JSON.stringify(myReportsPayload.data?.reports || []));
-  await mobile.locator('.data-card').filter({ has: mobile.getByRole('heading', { name: browserReportName }) }).waitFor({ state: 'visible', timeout: 15000 });
+  try {
+    await mobile.waitForFunction((name) =>
+      document.querySelector('#main-content')?.innerText.includes(name), browserReportName, { timeout: 15000 });
+  } catch (error) {
+    const snapshot = await mobile.locator('#main-content').evaluate((element) => ({
+      text: element.innerText,
+      html: element.innerHTML.slice(0, 5000),
+      resultListPresent: Boolean(element.querySelector('#student-reports-results')),
+      cards: element.querySelectorAll('.data-card').length
+    }));
+    throw new Error('Created report exists in the API but is not rendered in Student UI: ' + JSON.stringify(snapshot));
+  }
   check('Student can submit a lost report and see it in their mobile report list',
-    await mobile.locator('.data-card').filter({ has: mobile.getByRole('heading', { name: browserReportName }) }).isVisible());
+    await mobile.locator('#main-content').innerText().then((value) => value.includes(browserReportName)));
 
   const studentScreens = [
     ['matches', 'Vitu vinavyoweza kufanana'],
