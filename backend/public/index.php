@@ -9,6 +9,7 @@ use App\Http\Request;
 use App\Security\SessionManager;
 use App\Reports\ReportController;
 use App\Officer\OfficerController;
+use App\Officer\MatchController;
 
 require_once __DIR__ . '/../src/Http/JsonResponse.php';
 require_once __DIR__ . '/../src/Http/Request.php';
@@ -19,6 +20,7 @@ require_once __DIR__ . '/../src/Admin/AdminController.php';
 require_once __DIR__ . '/../src/Security/SecretEncryption.php';
 require_once __DIR__ . '/../src/Reports/ReportController.php';
 require_once __DIR__ . '/../src/Officer/OfficerController.php';
+require_once __DIR__ . '/../src/Officer/MatchController.php';
 
 header('X-Content-Type-Options: nosniff');
 
@@ -236,12 +238,13 @@ if ($reportCategoriesRoute || $myReportsRoute || $createReportRoute) {
 }
 
 
+$officerMatchesRoute = $path === '/api/officer/matches';
 $officerReportsRoute = $path === '/api/officer/reports';
 $officerReportMatch = preg_match('#^/api/officer/reports/([1-9][0-9]*)$#', $path, $officerMatches) === 1;
 $officerStatusMatch = preg_match('#^/api/officer/reports/([1-9][0-9]*)/status$#', $path, $officerStatusMatches) === 1;
 
-if ($officerReportsRoute || $officerReportMatch || $officerStatusMatch) {
-    $requiredMethod = $officerReportsRoute || $officerReportMatch ? 'GET' : 'PATCH';
+if ($officerMatchesRoute || $officerReportsRoute || $officerReportMatch || $officerStatusMatch) {
+    $requiredMethod = $officerMatchesRoute || $officerReportsRoute || $officerReportMatch ? 'GET' : 'PATCH';
 
     if ($method !== $requiredMethod) {
         header('Allow: ' . $requiredMethod);
@@ -262,6 +265,10 @@ if ($officerReportsRoute || $officerReportMatch || $officerStatusMatch) {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
         $officer = AuthGuard::requireRole($pdo, ['officer']);
+
+        if ($officerMatchesRoute) {
+            MatchController::index($pdo);
+        }
 
         if ($officerReportsRoute) {
             OfficerController::reports($pdo);
