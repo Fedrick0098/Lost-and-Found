@@ -6,14 +6,14 @@ use App\Admin\AdminController;
 use App\Security\AuthGuard;
 use App\Http\JsonResponse;
 use App\Http\Request;
-use App\Security\SessionManager;
+use App\Security\SessionManager;\nuse App\Reports\ReportController;
 
 require_once __DIR__ . '/../src/Http/JsonResponse.php';
 require_once __DIR__ . '/../src/Http/Request.php';
 require_once __DIR__ . '/../src/Security/SessionManager.php';
 require_once __DIR__ . '/../src/Auth/AuthController.php';
 require_once __DIR__ . '/../src/Security/AuthGuard.php';
-require_once __DIR__ . '/../src/Admin/AdminController.php';
+require_once __DIR__ . '/../src/Admin/AdminController.php';\nrequire_once __DIR__ . '/../src/Security/SecretEncryption.php';\nrequire_once __DIR__ . '/../src/Reports/ReportController.php';
 
 header('X-Content-Type-Options: nosniff');
 
@@ -25,7 +25,7 @@ if ($path === '') {
     $path = '/';
 }
 
-if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/')) {
+if (str_starts_with($path, '/api/auth/') || str_starts_with($path, '/api/admin/') || str_starts_with($path, '/api/reports/')) {
     SessionManager::start();
 }
 
