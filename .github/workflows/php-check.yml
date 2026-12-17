@@ -13,6 +13,24 @@ jobs:
   syntax:
     name: PHP syntax validation
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: integration-test-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pintegration-test-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: lost_and_found
+      DB_USER: root
+      DB_PASS: integration-test-password
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -32,6 +50,8 @@ jobs:
         run: php backend/tests/WhatsAppShareMessageTest.php
       - name: Run claim workflow security contract tests
         run: php backend/tests/ClaimWorkflowContractTest.php
+      - name: Run MySQL workflow integration tests
+        run: php backend/tests/MySqlWorkflowIntegrationTest.php
 
       - name: Validate frontend JavaScript syntax
         run: node --check backend/public/assets/js/app.js
