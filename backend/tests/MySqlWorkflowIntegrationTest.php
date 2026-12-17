@@ -30,15 +30,32 @@ $name = getenv('DB_NAME') ?: 'lost_and_found';
 $user = getenv('DB_USER') ?: 'root';
 $pass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
 
+$pdoOptions = [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    PDO::ATTR_EMULATE_PREPARES => false,
+];
+
+// CI starts with an empty disposable MySQL service. Load the repository's
+// canonical schema instead of maintaining a second test-only schema.
+$bootstrap = new PDO("mysql:host={$host};port={$port};charset=utf8mb4", $user, $pass, $pdoOptions);
+$schema = file_get_contents(__DIR__ . '/../../database/schema.sql');
+if (!is_string($schema)) {
+    throw new RuntimeException('Unable to read database/schema.sql.');
+}
+foreach (explode(';', $schema) as $statement) {
+    $statement = trim($statement);
+    if ($statement !== '') {
+        $bootstrap->exec($statement);
+    }
+}
+$bootstrap = null;
+
 $pdo = new PDO(
     "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",
     $user,
     $pass,
-    [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false,
-    ]
+    $pdoOptions
 );
 
 $studentRoleId = (int) $pdo->query("SELECT id FROM roles WHERE name = 'student'")->fetchColumn();
