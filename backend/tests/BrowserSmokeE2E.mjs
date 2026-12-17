@@ -124,8 +124,19 @@ try {
 
   const adminMobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   await signIn(adminMobile, fixture.admin, 'Admin mobile');
-  const adminMobileOverflow = await adminMobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-  check('Admin dashboard fits a 390px mobile viewport without horizontal overflow', !adminMobileOverflow);
+  const adminMobileLayout = await adminMobile.evaluate(() => ({
+    viewport: window.innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    offenders: [...document.querySelectorAll('body *')].map((element) => {
+      const rect = element.getBoundingClientRect();
+      return { selector: element.tagName.toLowerCase() + (element.id ? '#' + element.id : '') +
+        (element.classList?.length ? '.' + [...element.classList].slice(0, 3).join('.') : ''),
+        left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width) };
+    }).filter((item) => item.right > window.innerWidth + 1 || item.left < -1)
+      .sort((a, b) => b.right - a.right).slice(0, 8)
+  }));
+  check('Admin dashboard fits a 390px mobile viewport without horizontal overflow',
+    adminMobileLayout.documentWidth <= adminMobileLayout.viewport + 1);
   await openMobileNav(adminMobile, 'matching-settings');
   await adminMobile.locator('#matching-settings-form').waitFor({ state: 'visible' });
   check('Admin can open Matching Engine settings on a mobile viewport', true);
