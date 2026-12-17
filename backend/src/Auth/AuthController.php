@@ -28,9 +28,12 @@ final class AuthController
         $emailInput = $input['email'] ?? null;
         $password = $input['password'] ?? null;
         $phoneInput = $input['phone'] ?? '';
+        $courseIdInput = $input['course_id'] ?? null;
 
         if (!is_string($fullNameInput) || !is_string($emailInput)
-            || !is_string($password) || !is_string($phoneInput)) {
+            || !is_string($password) || !is_string($phoneInput)
+            || ($courseIdInput !== null && $courseIdInput !== ''
+                && filter_var($courseIdInput, FILTER_VALIDATE_INT) === false)) {
             JsonResponse::send([
                 'success' => false,
                 'message' => 'Taarifa ulizotuma haziko kwenye muundo sahihi.',
@@ -80,6 +83,19 @@ final class AuthController
                 'success' => false,
                 'message' => 'Usajili haupatikani kwa sasa.',
             ], 503);
+        }
+
+        $courseId = ($courseIdInput === null || $courseIdInput === '')
+            ? null : (int) $courseIdInput;
+        if ($courseId !== null) {
+            $courseStatement = $pdo->prepare('SELECT id FROM courses WHERE id = :id LIMIT 1');
+            $courseStatement->execute(['id' => $courseId]);
+            if ($courseStatement->fetchColumn() === false) {
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Course uliyochagua haipo.',
+                ], 422);
+            }
         }
 
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
