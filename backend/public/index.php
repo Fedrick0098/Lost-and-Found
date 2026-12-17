@@ -22,7 +22,7 @@ require_once __DIR__ . '/../src/Auth/AuthController.php';
 require_once __DIR__ . '/../src/Security/AuthGuard.php';
 require_once __DIR__ . '/../src/Admin/AdminController.php';
 require_once __DIR__ . '/../src/Security/SecretEncryption.php';
-require_once __DIR__ . '/../src/Reports/ReportController.php';
+require_once __DIR__ . '/../src/Reports/ReportController.php';\nrequire_once __DIR__ . '/../src/Reports/ReportAttachmentController.php';
 require_once __DIR__ . '/../src/Officer/OfficerController.php';
 require_once __DIR__ . '/../src/Officer/MatchController.php';
 require_once __DIR__ . '/../src/Claims/ClaimController.php';
@@ -260,6 +260,40 @@ if ($reportCategoriesRoute || $myReportsRoute || $createReportRoute) {
             'success' => false,
             'message' => 'Huduma haipatikani kwa sasa. Tafadhali jaribu tena.',
         ], 503);
+    }
+}
+
+
+
+$reportAttachmentUpload = preg_match('#^/api/reports/([1-9][0-9]*)/attachments$#', $path, $uploadAttachmentMatches) === 1;
+$reportAttachmentView = preg_match('#^/api/reports/([1-9][0-9]*)/attachments/([1-9][0-9]*)$#', $path, $viewAttachmentMatches) === 1;
+
+if ($reportAttachmentUpload || $reportAttachmentView) {
+    $requiredMethod = $reportAttachmentUpload ? 'POST' : 'GET';
+    if ($method !== $requiredMethod) {
+        header('Allow: ' . $requiredMethod);
+        JsonResponse::send(['success' => false, 'message' => 'Method not allowed.'], 405);
+    }
+    if ($method === 'POST' && !SessionManager::verifyCsrf()) {
+        JsonResponse::send(['success' => false, 'message' => 'CSRF token haipo au si sahihi.'], 419);
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+        $user = AuthGuard::requireRole($pdo, ['student', 'officer', 'admin']);
+        if ($reportAttachmentUpload) {
+            ReportAttachmentController::upload($pdo, (int) $uploadAttachmentMatches[1], $user);
+        }
+        ReportAttachmentController::show(
+            $pdo,
+            (int) $viewAttachmentMatches[1],
+            (int) $viewAttachmentMatches[2],
+            $user
+        );
+    } catch (Throwable $exception) {
+        error_log('Report attachment request failed: ' . $exception->getMessage());
+        JsonResponse::send(['success' => false, 'message' => 'Huduma ya picha haipatikani kwa sasa.'], 503);
     }
 }
 
