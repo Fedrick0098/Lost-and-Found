@@ -289,7 +289,7 @@
     if (state.user.role === 'admin') return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zote'], ['matches', '◎', 'Ulinganishaji'],
       ['claims', '✓', 'Uhakiki wa madai'], ['pending', '♙', 'Akaunti zinazosubiri'],
-      ['groups', '▦', 'Groups za mfumo'], ['whatsapp', '◉', 'Usambazaji WhatsApp'], ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya usimamizi'], ['notifications', '♧', 'Taarifa']
+      ['groups', '▦', 'Groups za mfumo'], ['matching-settings', '⚙', 'Mipangilio ya matching'], ['whatsapp', '◉', 'Usambazaji WhatsApp'], ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya usimamizi'], ['notifications', '♧', 'Taarifa']
     ];
     return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zangu'], ['create', '+', 'Ripoti kitu'],
@@ -678,12 +678,46 @@
         }).join('') : emptyState('▤', 'Hakuna historia bado', 'Mabadiliko ya akaunti yataonekana hapa.'));
       return;
     }
+    if (tab === 'matching-settings') { await renderMatchingSettings(); return; }
     if (tab === 'groups') { await renderAdminPlatformGroups(); return; }
     if (tab === 'whatsapp') { await renderAdminWhatsAppReports(); return; }
     if (tab === 'announcements') { await renderAdminAnnouncements(); return; }
     if (tab === 'notifications') { await renderNotifications(); return; }
   }
 
+
+  async function renderMatchingSettings() {
+    const data = await api('/api/admin/settings/matching');
+    const settings = data.settings;
+    const weightLabels = {
+      category_base: 'Aina ya kitu',
+      item_name: 'Jina la kitu',
+      brand_model: 'Brand / Model',
+      colour: 'Rangi',
+      distinctive_features: 'Sifa za kipekee',
+      description: 'Maelezo',
+      location: 'Eneo',
+      incident_date: 'Tarehe ya tukio',
+      approximate_time: 'Muda wa tukio'
+    };
+    const weightFields = Object.entries(weightLabels).map(([key, label]) =>
+      '<div class="col-md-4"><label class="form-label" for="matching-weight-' + key + '">' +
+      escapeHtml(label) + ' (%)</label><input class="form-control" type="number" min="0" max="100" step="0.5" required id="matching-weight-' +
+      key + '" name="weight_' + key + '" value="' + escapeHtml(settings.weights[key]) + '"></div>'
+    ).join('');
+
+    document.getElementById('main-content').innerHTML =
+      heading('Mipangilio ya Matching Engine', 'Simamia vigezo vinavyotumika kutafuta na kupima taarifa zinazoweza kufanana.') +
+      '<div class="alert alert-info small">Mabadiliko haya yanaathiri mapendekezo mapya. Uamuzi wa mwisho kuhusu umiliki bado unafanywa na Admin. Siri za umiliki hazitumiki kwenye alama za ulinganifu.</div>' +
+      '<form id="matching-settings-form" class="panel">' +
+      '<h3 class="section-title">Mipaka ya utafutaji</h3><div class="row g-3 mb-4">' +
+      '<div class="col-md-4"><label class="form-label" for="matching-minimum-score">Alama ya chini (%)</label><input class="form-control" id="matching-minimum-score" name="minimum_score" type="number" min="0" max="100" step="0.5" required value="' + escapeHtml(settings.minimum_score) + '"><div class="form-text">Match iliyo chini ya kiwango hiki haitapendekezwa.</div></div>' +
+      '<div class="col-md-4"><label class="form-label" for="matching-window-days">Dirisha la siku</label><input class="form-control" id="matching-window-days" name="candidate_window_days" type="number" min="1" max="365" step="1" required value="' + escapeHtml(settings.candidate_window_days) + '"><div class="form-text">Siku za nyuma na mbele ya tarehe ya tukio.</div></div>' +
+      '<div class="col-md-4"><label class="form-label" for="matching-candidate-limit">Idadi ya candidates</label><input class="form-control" id="matching-candidate-limit" name="candidate_limit" type="number" min="1" max="500" step="1" required value="' + escapeHtml(settings.candidate_limit) + '"><div class="form-text">Idadi ya ripoti zinazochunguzwa kwa kila ripoti mpya.</div></div>' +
+      '</div><hr><h3 class="section-title">Uzito wa vigezo vya ulinganifu</h3><p class="small text-secondary">Jumla ya uzito wote lazima iwe 100% ili alama zibaki kwenye kiwango cha 0–100.</p>' +
+      '<div class="row g-3">' + weightFields + '</div>' +
+      '<div class="d-flex flex-wrap align-items-center gap-3 mt-4"><button class="btn btn-success" type="submit">Hifadhi mipangilio</button><span class="small text-secondary">Mipaka salama: siku 1–365, candidates 1–500, alama 0–100.</span></div></form>';
+  }
 
   async function renderAdminPlatformGroups() {
     const [groupData, courseData] = await Promise.all([
@@ -931,6 +965,33 @@
         feedback.textContent = error.message;
         button.disabled = false;
         button.textContent = mode === 'login' ? 'Ingia kwenye akaunti' : 'Tuma usajili';
+      }
+      return;
+    }
+    if (form.id === 'matching-settings-form') {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(form).entries());
+      const weightKeys = [
+        'category_base', 'item_name', 'brand_model', 'colour', 'distinctive_features',
+        'description', 'location', 'incident_date', 'approximate_time'
+      ];
+      const body = {
+        minimum_score: Number(values.minimum_score),
+        candidate_window_days: Number(values.candidate_window_days),
+        candidate_limit: Number(values.candidate_limit),
+        weights: Object.fromEntries(weightKeys.map((key) => [key, Number(values['weight_' + key])]))
+      };
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      button.textContent = 'Inahifadhi...';
+      try {
+        await api('/api/admin/settings/matching', { method: 'PATCH', body });
+        toast('Mipangilio ya Matching Engine imehifadhiwa.');
+        await renderMatchingSettings();
+      } catch (error) {
+        toast(error.message, 'error');
+        button.disabled = false;
+        button.textContent = 'Hifadhi mipangilio';
       }
       return;
     }
