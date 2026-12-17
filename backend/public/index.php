@@ -167,7 +167,7 @@ if (isset($authRoutes[$path])) {
 $adminStatusMatch = preg_match('#^/api/admin/users/([1-9][0-9]*)/status$#', $path, $matches) === 1;
 $adminRoleMatch = preg_match('#^/api/admin/users/([1-9][0-9]*)/role$#', $path, $roleMatches) === 1;
 $isPendingUsersRoute = $path === '/api/admin/users/pending';
-$isAdminOfficersRoute = $path === '/api/admin/officers';
+$isAdminOfficersRoute = false;
 $isAdminActivityRoute = $path === '/api/admin/activity';
 $isAdminReadRoute = $isPendingUsersRoute || $isAdminOfficersRoute || $isAdminActivityRoute;
 
@@ -363,7 +363,7 @@ if ($officerMatchesRoute || $officerReportsRoute || $officerReportMatch || $offi
     try {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
-        $officer = AuthGuard::requireRole($pdo, ['officer']);
+        $officer = AuthGuard::requireRole($pdo, ['admin']);
 
         if ($officerMatchesRoute) {
             MatchController::index($pdo);
