@@ -122,20 +122,20 @@
               <h2>Karibu kwenye mfumo</h2><p class="text-secondary mb-0">Ingia au fungua akaunti ya mwanachuo.</p>
             </div>
             <div class="auth-switch" role="tablist">
-              <button type="button" data-action="auth-mode" data-mode="login" class="\${mode === 'login' ? 'active' : ''}">Ingia</button>
-              <button type="button" data-action="auth-mode" data-mode="register" class="\${mode === 'register' ? 'active' : ''}">Jisajili</button>
+              <button type="button" data-action="auth-mode" data-mode="login" class="${mode === 'login' ? 'active' : ''}">Ingia</button>
+              <button type="button" data-action="auth-mode" data-mode="register" class="${mode === 'register' ? 'active' : ''}">Jisajili</button>
             </div>
             <form id="auth-form" novalidate>
-              \${mode === 'register' ? `
+              ${mode === 'register' ? '
                 <div class="mb-3"><label class="form-label" for="full-name">Jina kamili</label><input class="form-control" id="full-name" name="full_name" autocomplete="name" required minlength="2" maxlength="150"></div>
                 <div class="mb-3"><label class="form-label" for="phone">Namba ya simu (hiari)</label><input class="form-control" id="phone" name="phone" autocomplete="tel" maxlength="30"></div>
-              ` : ''}
+              ' : ''}
               <div class="mb-3"><label class="form-label" for="email">Barua pepe</label><input class="form-control" id="email" name="email" type="email" autocomplete="email" required maxlength="190"></div>
-              <div class="mb-3"><label class="form-label" for="password">Nenosiri</label><input class="form-control" id="password" name="password" type="password" autocomplete="\${mode === 'login' ? 'current-password' : 'new-password'}" required minlength="8" maxlength="72"></div>
-              <button class="btn btn-success w-100 py-2 mt-2" type="submit">\${mode === 'login' ? 'Ingia kwenye akaunti' : 'Tuma usajili'}</button>
+              <div class="mb-3"><label class="form-label" for="password">Nenosiri</label><input class="form-control" id="password" name="password" type="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" required minlength="8" maxlength="72"></div>
+              <button class="btn btn-success w-100 py-2 mt-2" type="submit">${mode === 'login' ? 'Ingia kwenye akaunti' : 'Tuma usajili'}</button>
               <div id="auth-feedback" class="small text-danger mt-3" role="alert"></div>
             </form>
-            <p class="small text-secondary mt-4 mb-0">\${mode === 'register' ? 'Akaunti mpya itasubiri kuidhinishwa na msimamizi.' : 'Akaunti zilizosajiliwa zinahitaji kuidhinishwa kabla ya kuingia.'}</p>
+            <p class="small text-secondary mt-4 mb-0">${mode === 'register' ? 'Akaunti mpya itasubiri kuidhinishwa na msimamizi.' : 'Akaunti zilizosajiliwa zinahitaji kuidhinishwa kabla ya kuingia.'}</p>
           </div>
         </main>
       </div>`;
@@ -160,7 +160,7 @@
     app.innerHTML = `
       <header class="app-topbar"><div class="topbar-inner">
         <div class="brand-lockup"><div class="brand-symbol">LF</div><div><div class="brand-name">RUCU Lost & Found</div><div class="brand-subtitle">Mfumo wa vitu vilivyopotea na kupatikana</div></div></div>
-        <div class="topbar-actions"><div class="user-chip"><div class="user-avatar">\${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">\${escapeHtml(state.user.full_name)}</div><div class="text-secondary" style="font-size:.7rem">\${escapeHtml(roleNames[state.user.role] || state.user.role)}</div></div></div><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
+        <div class="topbar-actions"><div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div><div class="text-secondary" style="font-size:.7rem">${escapeHtml(roleNames[state.user.role] || state.user.role)}</div></div></div><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
       </div></header>
       <div class="app-layout">
         <aside class="sidebar"><div class="sidebar-label">Menyu kuu</div><nav class="side-nav" id="side-nav"></nav>
