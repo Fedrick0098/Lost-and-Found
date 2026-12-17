@@ -304,11 +304,11 @@
     app.innerHTML = `
       <header class="app-topbar"><div class="topbar-inner">
         <div class="brand-lockup"><div class="brand-symbol">LF</div><div><div class="brand-name">RUCU Lost & Found</div><div class="brand-subtitle">Mfumo wa vitu vilivyopotea na kupatikana</div></div></div>
-        <div class="topbar-actions">${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div>${state.user.role !== 'student' ? '<div class="text-secondary" style="font-size:.7rem">' + escapeHtml(roleNames[state.user.role] || state.user.role) + '</div>' : ''}</div></div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
+        <div class="topbar-actions">${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div>${state.user.role !== 'student' ? '<div class="text-secondary" style="font-size:.7rem">' + escapeHtml(roleNames[state.user.role] || state.user.role) + '</div>' : ''}</div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
       </div></header>
       <div class="app-layout">
         <aside class="sidebar"><div class="sidebar-label">Menyu kuu</div><nav class="side-nav" id="side-nav"></nav>
-          <div class="sidebar-note">Taarifa za siri za umiliki hazionekani kwa watumiaji wa kawaida. Officer ndiye anayezihakiki.</div>
+          <div class="sidebar-note">Taarifa za siri za umiliki hazionekani kwa watumiaji wa kawaida. Afisa ndiye anayezihakiki.</div>
         </aside>
         <main class="main-content" id="main-content" tabindex="-1"></main>
       </div>
@@ -625,25 +625,25 @@
     const main = document.getElementById('main-content');
     if (tab === 'officers') {
       const data = await api('/api/admin/officers');
-      main.innerHTML = heading('Usimamizi wa Officers', 'Orodha tofauti ya maafisa wanaosimamia uhakiki na makabidhiano.') +
+      main.innerHTML = heading('Usimamizi wa Maafisa', 'Orodha tofauti ya maafisa wanaosimamia uhakiki na makabidhiano.') +
         (data.officers.length ? data.officers.map((officer) =>
           '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(officer.full_name) +
           '</h3><div class="data-meta">' + escapeHtml(officer.email) + ' · ' +
           escapeHtml(officer.phone || 'Simu haijawekwa') + '</div></div>' + pill(officer.account_status) +
           '</div><div class="data-meta mt-2">Amejiunga: ' + escapeHtml(dateLabel(officer.created_at)) +
           '</div></article>'
-        ).join('') : emptyState('◉', 'Hakuna Officer aliyeteuliwa', 'Officers wataonekana hapa baada ya Admin kuidhinisha akaunti zao kama Officer.'));
+        ).join('') : emptyState('◉', 'Hakuna Officer aliyeteuliwa', 'Maafisa wataonekana hapa baada ya Admin kuidhinisha akaunti zao kama Afisa.'));
       return;
     }
     if (tab === 'overview' || tab === 'pending') {
       const data = await api('/api/admin/users/pending');
-      main.innerHTML = heading('Usimamizi wa akaunti', 'Idhinisha akaunti mpya na teua Officers wa Lost & Found.') +
+      main.innerHTML = heading('Usimamizi wa akaunti', 'Idhinisha akaunti mpya na teua Maafisa wa Lost & Found.') +
         (data.users.length ? data.users.map((user) =>
           '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(user.full_name) +
           '</h3><div class="data-meta">' + escapeHtml(user.email) + ' · ' + escapeHtml(user.created_at) +
           '</div></div>' + pill(user.account_status) + '</div><div class="d-flex flex-wrap gap-2 mt-3">' +
-          '<button class="btn btn-sm btn-success" data-action="approve-user" data-role="student" data-user="' + escapeHtml(user.id) + '">Idhinisha kama student</button>' +
-          '<button class="btn btn-sm btn-outline-success" data-action="approve-user" data-role="officer" data-user="' + escapeHtml(user.id) + '">Idhinisha kama Officer</button></div></article>'
+          '<button class="btn btn-sm btn-success" data-action="approve-user" data-role="student" data-user="' + escapeHtml(user.id) + '">Idhinisha kama mwanachuo</button>' +
+          '<button class="btn btn-sm btn-outline-success" data-action="approve-user" data-role="officer" data-user="' + escapeHtml(user.id) + '">Idhinisha kama Afisa</button></div></article>'
         ).join('') : emptyState('♙', 'Hakuna akaunti zinazosubiri', 'Usajili mpya utaonekana hapa.'));
       return;
     }
