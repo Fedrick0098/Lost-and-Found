@@ -17,8 +17,7 @@ CREATE TABLE roles (
 
 INSERT INTO roles (name, description) VALUES
 ('student', 'Ordinary university member'),
-('officer', 'Lost-and-Found Officer'),
-('admin', 'System Administrator');
+('admin', 'System Administrator and Lost-and-Found Officer');
 
 CREATE TABLE courses (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
