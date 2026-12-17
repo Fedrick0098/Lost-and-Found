@@ -1,0 +1,8 @@
+/backend/config/local.php
+/backend/storage/
+/backend/uploads/
+/.env
+/.env.*
+!/ .env.example
+.DS_Store
+Thumbs.db
