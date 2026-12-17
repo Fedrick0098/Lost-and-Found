@@ -194,6 +194,184 @@ final class ReportController
         ], 201);
     }
 
+
+    /**
+     * Update a report owned by the signed-in member.
+     * Existing confidential evidence is preserved unless a replacement is supplied.
+     *
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $user
+     */
+    public static function update(PDO $pdo, int $reportId, array $input, array $user): void
+    {
+        $currentStatement = $pdo->prepare(
+            'SELECT id, user_id, report_type, status
+             FROM reports
+             WHERE id = :id
+             LIMIT 1'
+        );
+        $currentStatement->execute(['id' => $reportId]);
+        $current = $currentStatement->fetch(PDO::FETCH_ASSOC);
+
+        if (!$current || (int) $current['user_id'] !== (int) $user['id']) {
+            JsonResponse::send(['success' => false, 'message' => 'Ripoti haipatikani.'], 404);
+        }
+
+        if (!in_array($current['status'], ['submitted', 'under_review', 'possible_match'], true)) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Ripoti hii haiwezi kuhaririwa baada ya hatua ya uhakiki kuanza.',
+            ], 409);
+        }
+
+        $categoryId = filter_var($input['category_id'] ?? null, FILTER_VALIDATE_INT);
+        $itemName = self::stringValue($input, 'item_name');
+        $description = self::stringValue($input, 'description');
+        $incidentDate = self::stringValue($input, 'incident_date');
+        $location = self::stringValue($input, 'location');
+        $colour = self::optionalString($input, 'colour');
+        $brandModel = self::optionalString($input, 'brand_model');
+        $distinctiveFeatures = self::optionalString($input, 'distinctive_features');
+        $approximateTime = self::optionalString($input, 'approximate_time');
+        $custodyLocation = self::optionalString($input, 'custody_location');
+        $ownershipClue = self::optionalString($input, 'ownership_clue');
+
+        if ($categoryId === false || $categoryId < 1
+            || $itemName === null || $description === null
+            || $incidentDate === null || $location === null
+            || $colour === false || $brandModel === false
+            || $distinctiveFeatures === false || $approximateTime === false
+            || $custodyLocation === false || $ownershipClue === false) {
+            self::validationError('Taarifa za ripoti haziko kwenye muundo sahihi.');
+        }
+
+        if (mb_strlen($itemName) < 2 || mb_strlen($itemName) > 120
+            || mb_strlen($description) < 5 || mb_strlen($description) > 5000
+            || mb_strlen($location) < 2 || mb_strlen($location) > 180
+            || ($colour !== null && mb_strlen($colour) > 60)
+            || ($brandModel !== null && mb_strlen($brandModel) > 120)
+            || ($distinctiveFeatures !== null && mb_strlen($distinctiveFeatures) > 2000)
+            || ($custodyLocation !== null && mb_strlen($custodyLocation) > 180)
+            || ($ownershipClue !== null && mb_strlen($ownershipClue) > 2000)) {
+            self::validationError('Baadhi ya taarifa zimezidi urefu unaoruhusiwa.');
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $incidentDate);
+        $dateErrors = DateTimeImmutable::getLastErrors();
+        if (!$date || ($dateErrors !== false
+            && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))
+            || $date->format('Y-m-d') !== $incidentDate) {
+            self::validationError('Tarehe lazima iwe kwenye muundo wa YYYY-MM-DD.');
+        }
+
+        if ($approximateTime !== null
+            && !preg_match('/^(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$/', $approximateTime)) {
+            self::validationError('Muda lazima uwe kwenye muundo wa HH:MM au HH:MM:SS.');
+        }
+
+        if ($current['report_type'] === 'lost' && $ownershipClue !== null && trim($ownershipClue) === '') {
+            self::validationError('Siri ya umiliki haiwezi kuwa tupu.');
+        }
+        if ($current['report_type'] === 'found' && ($custodyLocation === null || trim($custodyLocation) === '')) {
+            self::validationError('Taja mahali ambapo kitu kilichopatikana kimehifadhiwa.');
+        }
+
+        $categoryStatement = $pdo->prepare(
+            'SELECT id FROM item_categories WHERE id = :id AND is_active = 1 LIMIT 1'
+        );
+        $categoryStatement->execute(['id' => $categoryId]);
+        if ($categoryStatement->fetchColumn() === false) {
+            self::validationError('Aina ya kitu haipatikani au haijaruhusiwa.');
+        }
+
+        $encryptedClue = null;
+        if ($current['report_type'] === 'lost' && $ownershipClue !== null) {
+            try {
+                $encryptedClue = SecretEncryption::encrypt(trim($ownershipClue));
+            } catch (Throwable $exception) {
+                error_log('Ownership clue update encryption failed: ' . $exception->getMessage());
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Taarifa ya siri haikuweza kulindwa. Hakuna mabadiliko yaliyohifadhiwa.',
+                ], 503);
+            }
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            $update = $pdo->prepare(
+                'UPDATE reports
+                 SET category_id = :category_id, item_name = :item_name,
+                     description = :description, colour = :colour,
+                     brand_model = :brand_model, distinctive_features = :distinctive_features,
+                     incident_date = :incident_date, approximate_time = :approximate_time,
+                     location = :location, custody_location = :custody_location
+                 WHERE id = :id AND user_id = :user_id'
+            );
+            $update->execute([
+                'category_id' => $categoryId,
+                'item_name' => trim($itemName),
+                'description' => trim($description),
+                'colour' => self::nullableTrim($colour),
+                'brand_model' => self::nullableTrim($brandModel),
+                'distinctive_features' => self::nullableTrim($distinctiveFeatures),
+                'incident_date' => $incidentDate,
+                'approximate_time' => $approximateTime,
+                'location' => trim($location),
+                'custody_location' => self::nullableTrim($custodyLocation),
+                'id' => $reportId,
+                'user_id' => $user['id'],
+            ]);
+
+            if ($encryptedClue !== null) {
+                $clueUpdate = $pdo->prepare(
+                    'INSERT INTO private_ownership_clues (lost_report_id, clue_ciphertext)
+                     VALUES (:report_id, :clue)
+                     ON DUPLICATE KEY UPDATE clue_ciphertext = VALUES(clue_ciphertext)'
+                );
+                $clueUpdate->execute(['report_id' => $reportId, 'clue' => $encryptedClue]);
+            }
+
+            // Only unreviewed suggestions are recalculated. Claims and officer decisions
+            // are never silently removed or overwritten by an owner editing a report.
+            $deleteSuggestions = $pdo->prepare(
+                "DELETE FROM matches
+                 WHERE review_status = 'suggested'
+                   AND (lost_report_id = :lost_id OR found_report_id = :found_id)"
+            );
+            $deleteSuggestions->execute(['lost_id' => $reportId, 'found_id' => $reportId]);
+
+            $activity = $pdo->prepare(
+                'INSERT INTO case_activity_logs (report_id, actor_user_id, action, details)
+                 VALUES (:report_id, :actor_id, :action, :details)'
+            );
+            $activity->execute([
+                'report_id' => $reportId,
+                'actor_id' => $user['id'],
+                'action' => 'report_updated',
+                'details' => 'Mmiliki amesasisha taarifa za ripoti.',
+            ]);
+
+            MatchingService::generateForReport($pdo, $reportId);
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Report update failed: ' . $exception->getMessage());
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Mabadiliko hayakuhifadhiwa. Tafadhali jaribu tena.',
+            ], 500);
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Ripoti imesasishwa na matching imefanyiwa tathmini upya.',
+        ]);
+    }
+
     /**
      * @param array<string, mixed> $user
      */
