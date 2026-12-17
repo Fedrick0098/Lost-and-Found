@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../src/Matching/MatchingSettings.php';
 require_once __DIR__ . '/../src/Matching/MatchingService.php';
 
 use App\Matching\MatchingService;
@@ -170,5 +171,35 @@ expect(
     $nearTimeScore > $farTimeScore,
     'Times close to each other should score higher than distant times.'
 );
+
+
+$customSettings = MatchingSettings::defaults();
+$customSettings['weights']['item_name'] = 25.0;
+$customSettings['weights']['description'] = 5.0;
+$customWeighted = MatchingService::score($lost, $found, $customSettings);
+expect(
+    $customWeighted['score'] !== $result['score'],
+    'Changing a valid scoring weight must change the calculated score.'
+);
+
+$invalidSettings = MatchingSettings::defaults();
+$invalidSettings['weights']['item_name'] = 30.0;
+$invalidRejected = false;
+try {
+    MatchingSettings::validate($invalidSettings);
+} catch (InvalidArgumentException $exception) {
+    $invalidRejected = true;
+}
+expect($invalidRejected, 'Scoring weights that do not total 100 must be rejected.');
+
+$invalidWindow = MatchingSettings::defaults();
+$invalidWindow['candidate_window_days'] = 500;
+$windowRejected = false;
+try {
+    MatchingSettings::validate($invalidWindow);
+} catch (InvalidArgumentException $exception) {
+    $windowRejected = true;
+}
+expect($windowRejected, 'Candidate windows above the safe maximum must be rejected.');
 
 echo "MatchingService tests passed.\n";
