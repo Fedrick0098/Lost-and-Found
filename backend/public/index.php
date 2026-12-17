@@ -341,11 +341,12 @@ if ($reportAttachmentUpload || $reportAttachmentView) {
 
 $officerMatchesRoute = $path === '/api/officer/matches';
 $officerMatchReview = preg_match('#^/api/officer/matches/([1-9][0-9]*)/review$#', $path, $officerMatchReviewMatches) === 1;
+$officerMatchDecision = preg_match('#^/api/officer/matches/([1-9][0-9]*)/decision$#', $path, $officerMatchDecisionMatches) === 1;
 $officerReportsRoute = $path === '/api/officer/reports';
 $officerReportMatch = preg_match('#^/api/officer/reports/([1-9][0-9]*)$#', $path, $officerMatches) === 1;
 $officerStatusMatch = preg_match('#^/api/officer/reports/([1-9][0-9]*)/status$#', $path, $officerStatusMatches) === 1;
 
-if ($officerMatchesRoute || $officerMatchReview || $officerReportsRoute || $officerReportMatch || $officerStatusMatch) {
+if ($officerMatchesRoute || $officerMatchReview || $officerMatchDecision || $officerReportsRoute || $officerReportMatch || $officerStatusMatch) {
     $requiredMethod = $officerMatchesRoute || $officerReportsRoute || $officerReportMatch ? 'GET' : 'PATCH';
 
     if ($method !== $requiredMethod) {
@@ -374,6 +375,15 @@ if ($officerMatchesRoute || $officerMatchReview || $officerReportsRoute || $offi
 
         if ($officerMatchReview) {
             MatchController::markForReview($pdo, (int) $officerMatchReviewMatches[1]);
+        }
+
+        if ($officerMatchDecision) {
+            MatchController::decide(
+                $pdo,
+                (int) $officerMatchDecisionMatches[1],
+                (int) $officer['id'],
+                Request::json()
+            );
         }
 
         if ($officerReportsRoute) {
