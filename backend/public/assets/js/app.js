@@ -690,8 +690,9 @@
       ' · ' + escapeHtml(group.member_count) + ' wanachama · ' +
       escapeHtml(group.report_count) + ' taarifa</div>' +
       (group.description ? '<p class="data-description mb-0">' + escapeHtml(group.description) + '</p>' : '') +
-      '</div><button type="button" class="btn btn-sm btn-outline-danger" data-action="delete-platform-group" data-group="' +
-      escapeHtml(group.id) + '" data-name="' + escapeHtml(group.name) + '">Futa group</button></article>'
+      '</div><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-primary" data-action="manage-platform-group-members" data-group="' +
+      escapeHtml(group.id) + '">Wanachama</button><button type="button" class="btn btn-sm btn-outline-danger" data-action="delete-platform-group" data-group="' +
+      escapeHtml(group.id) + '" data-name="' + escapeHtml(group.name) + '">Futa group</button></div></article>'
     ).join('');
 
     document.getElementById('main-content').innerHTML =
@@ -708,6 +709,37 @@
       '<section><div class="d-flex justify-content-between align-items-center mb-2"><h3 class="section-title">Groups zilizopo (' +
       groups.length + ')</h3><button class="btn btn-sm btn-outline-secondary" data-action="reload-tab">Onyesha upya</button></div>' +
       (cards || emptyState('▦', 'Hakuna group bado', 'Tengeneza group la kwanza kwa kutumia fomu hapo juu.')) + '</section>';
+  }
+
+  async function renderAdminPlatformGroupMembers(groupId) {
+    const data = await api('/api/admin/groups/' + encodeURIComponent(groupId) + '/members');
+    const group = data.group;
+    const members = data.members || [];
+    const available = data.available_students || [];
+    const options = '<option value="">Chagua mwanafunzi</option>' + available.map((student) =>
+      '<option value="' + escapeHtml(student.id) + '">' + escapeHtml(student.full_name) +
+      ' · ' + escapeHtml(student.course_code || 'Bila course') + '</option>'
+    ).join('');
+    const memberCards = members.map((member) =>
+      '<article class="data-card d-flex flex-wrap justify-content-between align-items-center gap-2">' +
+      '<div><h3 class="mb-1">' + escapeHtml(member.full_name) + '</h3><div class="data-meta">' +
+      escapeHtml(member.email) + ' · ' + escapeHtml(member.course_code || 'Bila course') + '</div></div>' +
+      '<button type="button" class="btn btn-sm btn-outline-danger" data-action="remove-platform-group-member" data-group="' +
+      escapeHtml(groupId) + '" data-user="' + escapeHtml(member.id) + '" data-name="' +
+      escapeHtml(member.full_name) + '">Ondoa</button></article>'
+    ).join('');
+
+    document.getElementById('main-content').innerHTML =
+      heading('Wanachama: ' + group.name, 'Simamia wanafunzi waliopo kwenye group hili.',
+        '<button class="btn btn-sm btn-outline-secondary" data-action="navigate" data-tab="groups">Rudi kwenye groups</button>') +
+      '<section class="panel mb-4"><h3 class="section-title">Ongeza mwanafunzi</h3>' +
+      '<div class="row g-2 align-items-end"><div class="col-md-9"><label class="form-label" for="platform-group-add-student">Mwanafunzi</label>' +
+      '<select class="form-select" id="platform-group-add-student">' + options + '</select></div>' +
+      '<div class="col-md-3"><button type="button" class="btn btn-success w-100" data-action="add-platform-group-member" data-group="' +
+      escapeHtml(groupId) + '"' + (available.length ? '' : ' disabled') + '>Ongeza</button></div></div>' +
+      (available.length ? '' : '<p class="small text-secondary mt-2 mb-0">Hakuna mwanafunzi mwingine anayepatikana kwa group hili.</p>') +
+      '</section><section><h3 class="section-title">Wanachama (' + members.length + ')</h3>' +
+      (memberCards || emptyState('♙', 'Hakuna wanachama', 'Ongeza mwanafunzi kupitia sehemu iliyo juu.')) + '</section>';
   }
 
   async function renderStudentPlatformGroups() {
@@ -1051,6 +1083,28 @@
       }
       if (action === 'open-platform-group') {
         await renderStudentPlatformGroupReports(control.dataset.group);
+        return;
+      }
+      if (action === 'manage-platform-group-members') {
+        await renderAdminPlatformGroupMembers(control.dataset.group);
+        return;
+      }
+      if (action === 'add-platform-group-member') {
+        const userId = document.getElementById('platform-group-add-student')?.value || '';
+        if (!userId) throw new Error('Chagua mwanafunzi kwanza.');
+        await api('/api/admin/groups/' + encodeURIComponent(control.dataset.group) + '/members', {
+          method: 'POST', body: { user_id: Number(userId) }
+        });
+        toast('Mwanafunzi ameongezwa kwenye group.');
+        await renderAdminPlatformGroupMembers(control.dataset.group);
+        return;
+      }
+      if (action === 'remove-platform-group-member') {
+        if (!window.confirm('Unataka kumtoa ' + (control.dataset.name || 'mwanafunzi huyu') + ' kwenye group?')) return;
+        await api('/api/admin/groups/' + encodeURIComponent(control.dataset.group) + '/members/' +
+          encodeURIComponent(control.dataset.user), { method: 'DELETE' });
+        toast('Mwanafunzi ameondolewa kwenye group.');
+        await renderAdminPlatformGroupMembers(control.dataset.group);
         return;
       }
       if (action === 'create-whatsapp-group') {
