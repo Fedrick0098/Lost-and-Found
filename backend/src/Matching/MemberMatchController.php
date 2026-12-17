@@ -50,8 +50,7 @@ final class MemberMatchController
                     found.brand_model AS found_brand_model,
                     found.incident_date AS found_incident_date,
                     found.location AS found_location,
-                    found.custody_location,
-                    category.name AS category
+                    found.custody_location,\n                    (SELECT JSON_ARRAYAGG(JSON_OBJECT('id', a.id)) FROM report_attachments a WHERE a.report_id = found.id) AS found_attachments,\n                    category.name AS category
              FROM matches m
              INNER JOIN reports lost ON lost.id = m.lost_report_id
              INNER JOIN reports found ON found.id = m.found_report_id
