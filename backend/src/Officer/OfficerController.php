@@ -201,7 +201,7 @@ final class OfficerController
                 'submitted' => ['under_review', 'rejected'],
                 'under_review' => ['possible_match', 'verification_required', 'rejected'],
                 'possible_match' => ['under_review', 'verification_required', 'rejected'],
-                'claim_pending' => ['verification_required', 'rejected'],
+                'claim_pending' => [],
                 'verification_required' => ['under_review', 'rejected'],
                 'rejected' => ['under_review', 'archived'],
                 'archived' => [],
