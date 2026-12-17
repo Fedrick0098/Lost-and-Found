@@ -354,8 +354,8 @@
       escapeHtml(title) + '</h3><p class="mb-0">' + escapeHtml(description) + '</p>' + action + '</div>';
   }
 
-  function heading(title, description, action = '') {
-    return '<div class="page-heading"><div><h1>' + escapeHtml(title) +
+  function heading(title, description, action = '', preserveTitle = false) {
+    return '<div class="page-heading"><div><h1' + (preserveTitle ? ' data-no-translate' : '') + '>' + escapeHtml(title) +
       '</h1><p>' + escapeHtml(description) + '</p></div>' + action + '</div>';
   }
 
@@ -495,7 +495,7 @@
     app.innerHTML = `
       <header class="app-topbar"><div class="topbar-inner">
         <div class="brand-lockup"><div class="brand-symbol">LF</div><div><div class="brand-name">RUCU Lost & Found</div><div class="brand-subtitle">Mfumo wa vitu vilivyopotea na kupatikana</div></div></div>
-        <div class="topbar-actions">${languageControl()}${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div>${state.user.role !== 'student' ? '<div class="text-secondary" style="font-size:.7rem">' + escapeHtml(state.user.role === 'admin' ? 'Msimamizi' : (roleNames[state.user.role] || state.user.role)) + '</div>' : ''}</div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
+        <div class="topbar-actions">${languageControl()}${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold" data-no-translate>${escapeHtml(state.user.full_name)}</div>${state.user.role !== 'student' ? '<div class="text-secondary" style="font-size:.7rem">' + escapeHtml(state.user.role === 'admin' ? 'Msimamizi' : (roleNames[state.user.role] || state.user.role)) + '</div>' : ''}</div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
       </div></header>
       <div class="app-layout">
         <aside class="sidebar"><div class="sidebar-label">Menyu kuu</div><nav class="side-nav" id="side-nav"></nav>
@@ -620,12 +620,12 @@
   function memberMatchCard(match) {
     const reasons = Array.isArray(match.reasons) ? match.reasons : [];
     return '<article class="data-card"><div class="data-card-head"><div><div class="data-meta mb-1">' +
-      escapeHtml(match.category) + ' · Ref: ' + escapeHtml(match.found_reference_code) + '</div><h3>' +
-      escapeHtml(match.found_item_name) + '</h3><div class="data-meta">' + matchConfidenceLabel(match.score) + '</div></div><div class="score-ring">' +
+      userText(match.category) + ' · Ref: ' + userText(match.found_reference_code) + '</div><h3>' +
+      userText(match.found_item_name) + '</h3><div class="data-meta">' + matchConfidenceLabel(match.score) + '</div></div><div class="score-ring">' +
       escapeHtml(Math.round(Number(match.score))) + '%</div></div><div class="data-description">' +
-      escapeHtml(match.found_description) + '</div>' + reportAttachmentMarkup({ id: match.found_report_id, attachments: match.found_attachments }) + '<div class="data-meta">Rangi: ' +
-      escapeHtml(match.found_colour || 'Haijatajwa') + ' · Mahali: ' + escapeHtml(match.found_location) +
-      '</div><div class="reason-list">' + reasons.map((reason) => '<span class="reason-chip">' +
+      userText(match.found_description) + '</div>' + reportAttachmentMarkup({ id: match.found_report_id, attachments: match.found_attachments }) + '<div class="data-meta">Rangi: ' +
+      userText(match.found_colour || 'Haijatajwa') + ' · Mahali: ' + userText(match.found_location) +
+      '</div><div class="reason-list">' + reasons.map((reason) => '<span class="reason-chip" data-no-translate>' +
         escapeHtml(typeof reason === 'string' ? reason : (reason.label || reason.reason || 'Kigezo kinafanana')) +
         '</span>').join('') + '</div>' +
       (match.review_status === 'confirmed'
@@ -636,10 +636,10 @@
 
   function claimCard(claim) {
     return '<article class="data-card"><div class="data-card-head"><div><h3>' +
-      escapeHtml(claim.lost_item_name || 'Claim') + ' ↔ ' + escapeHtml(claim.found_item_name || '') +
+      userText(claim.lost_item_name || 'Claim') + ' ↔ ' + userText(claim.found_item_name || '') +
       '</h3><div class="data-meta">Claim #' + escapeHtml(claim.id) + ' · Match score ' +
       escapeHtml(claim.match_score) + '%</div></div>' + pill(claim.status) + '</div>' +
-      (claim.decision_reason ? '<div class="data-description">' + escapeHtml(claim.decision_reason) + '</div>' : '') +
+      (claim.decision_reason ? '<div class="data-description">' + userText(claim.decision_reason) + '</div>' : '') +
       (claim.status === 'more_information_required' ? '<div class="mt-3"><label class="form-label" for="claim-response-' +
         escapeHtml(claim.id) + '">Jibu ombi la Msimamizi</label><textarea class="form-control mb-2" id="claim-response-' +
         escapeHtml(claim.id) + '" rows="2" maxlength="2000" placeholder="Andika taarifa za ziada..."></textarea><button class="btn btn-sm btn-success" data-action="claim-response" data-claim="' +
@@ -993,11 +993,11 @@
       '<button type="button" class="data-card text-start w-100" data-action="open-platform-group" data-group="' +
       escapeHtml(group.id) + '">' +
       '<div class="d-flex justify-content-between align-items-center gap-2"><h3 class="mb-1">' +
-      escapeHtml(group.name) + '</h3><span class="badge bg-success">Fungua</span></div>' +
-      '<div class="data-meta">' + escapeHtml(group.course_code || 'Chuo kizima') +
+      userText(group.name) + '</h3><span class="badge bg-success">Fungua</span></div>' +
+      '<div class="data-meta">' + userText(group.course_code || 'Chuo kizima') +
       ' · ' + escapeHtml(group.member_count) + ' wanachama · ' +
       escapeHtml(group.report_count) + ' taarifa</div>' +
-      (group.description ? '<p class="data-description mb-0 mt-2">' + escapeHtml(group.description) + '</p>' : '') +
+      (group.description ? '<p class="data-description mb-0 mt-2">' + userText(group.description) + '</p>' : '') +
       '</button>'
     ).join('');
     document.getElementById('main-content').innerHTML =
@@ -1010,15 +1010,15 @@
     const reports = data.reports || [];
     document.getElementById('main-content').innerHTML =
       heading(data.group.name, 'Ripoti zilizoshirikishwa kwenye group hili.',
-        '<button class="btn btn-sm btn-outline-secondary" data-action="navigate" data-tab="groups">Rudi kwenye groups</button>') +
+        '<button class="btn btn-sm btn-outline-secondary" data-action="navigate" data-tab="groups">Rudi kwenye groups</button>', true) +
       '<div class="alert alert-info small">Taarifa hizi ni za kuonekana kwa wanachama. Siri za umiliki na maelezo ya ndani ya uhakiki hayajumuishwi.</div>' +
       (reports.length ? reports.map((report) =>
         '<article class="data-card"><div class="d-flex justify-content-between gap-2"><h3>' +
-        escapeHtml(report.item_name) + '</h3>' + pill(report.status) + '</div>' +
-        '<div class="data-meta">' + escapeHtml(report.reference_code) + ' · ' +
+        userText(report.item_name) + '</h3>' + pill(report.status) + '</div>' +
+        '<div class="data-meta">' + userText(report.reference_code) + ' · ' +
         (report.report_type === 'lost' ? 'Kimepotea' : 'Kimepatikana') + ' · ' +
-        escapeHtml(report.location) + ' · ' + escapeHtml(report.incident_date) + '</div>' +
-        '<p class="data-description mt-2">' + escapeHtml(report.description) + '</p></article>'
+        userText(report.location) + ' · ' + userText(report.incident_date) + '</div>' +
+        '<p class="data-description mt-2">' + userText(report.description) + '</p></article>'
       ).join('') : emptyState('▤', 'Hakuna ripoti bado', 'Ripoti mpya zikishawasilishwa zitaonekana hapa.'));
   }
 
@@ -1090,11 +1090,11 @@
     const items = data.announcements || [];
     document.getElementById('main-content').innerHTML = heading('Matangazo ya chuo', 'Taarifa za mfumo na matangazo yanayolenga course yako.') +
       (items.length ? '<div class="panel">' + items.map((item) =>
-        '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(item.title) +
-        '</h3><div class="data-meta">' + escapeHtml(item.course_code || 'Chuo kizima') + ' · ' +
-        escapeHtml(item.author_name || 'Uongozi') + '</div></div><span class="data-meta">' +
+        '<article class="data-card"><div class="data-card-head"><div><h3>' + userText(item.title) +
+        '</h3><div class="data-meta">' + userText(item.course_code || 'Chuo kizima') + ' · ' +
+        userText(item.author_name || 'Uongozi') + '</div></div><span class="data-meta">' +
         escapeHtml(dateLabel(item.created_at)) + '</span></div><div class="data-description">' +
-        escapeHtml(item.message).replace(/\\n/g, '<br>') + '</div></article>'
+        userText(item.message).replace(/\\n/g, '<br>') + '</div></article>'
       ).join('') + '</div>' : emptyState('▣', 'Hakuna matangazo bado', 'Matangazo mapya yataonekana hapa.'));
   }
 
