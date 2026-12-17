@@ -1,14 +1,14 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Officer;
+namespace App\Msimamizi;
 
 use App\Http\JsonResponse;
 use App\Security\SecretEncryption;
 use PDO;
 use Throwable;
 
-final class OfficerClaimController
+final class MsimamiziClaimController
 {
     public static function index(PDO $pdo): void
     {
@@ -131,9 +131,11 @@ final class OfficerClaimController
 
             $statement = $pdo->prepare(
                 'SELECT c.id, c.match_id, c.claimant_user_id, c.status,
-                        m.lost_report_id, m.found_report_id
+                        m.lost_report_id, m.found_report_id,
+                        found.user_id AS found_owner_id
                  FROM claims c
                  INNER JOIN matches m ON m.id = c.match_id
+                 INNER JOIN reports found ON found.id = m.found_report_id
                  WHERE c.id = :claim_id
                  FOR UPDATE'
             );
@@ -187,7 +189,7 @@ final class OfficerClaimController
                 ? 'Claim yako imeidhinishwa. Wasiliana na ofisi kwa hatua ya makabidhiano.'
                 : ($status === 'rejected'
                     ? 'Claim yako imekataliwa. Fungua taarifa za claim kuona sababu.'
-                    : 'Officer anahitaji taarifa zaidi. Fungua claim kuona maelekezo.');
+                    : 'Msimamizi anahitaji taarifa zaidi. Fungua claim kuona maelekezo.');
 
             $notify = $pdo->prepare(
                 "INSERT INTO notifications
@@ -201,6 +203,30 @@ final class OfficerClaimController
                 'report_id' => $claim['lost_report_id'],
                 'claim_id' => $claimId,
             ]);
+
+            // Keep the student who reported the found item informed without
+            // exposing the claimant's identity or private ownership evidence.
+            if ((int) $claim['found_owner_id'] !== (int) $claim['claimant_user_id']) {
+                $finderMessage = $status === 'approved'
+                    ? 'Msimamizi amekamilisha uhakiki wa claim. Kesi inaelekea kwenye hatua ya makabidhiano.'
+                    : ($status === 'rejected'
+                        ? 'Claim iliyohusishwa na ripoti yako haikuidhinishwa baada ya uhakiki. Kesi itaendelea kusimamiwa na Msimamizi.'
+                        : 'Msimamizi anaomba taarifa zaidi kabla ya kufanya uamuzi wa mwisho kuhusu claim inayohusiana na ripoti yako.');
+
+                $notifyFinder = $pdo->prepare(
+                    "INSERT INTO notifications
+                        (user_id, event_type, title, message, related_report_id, related_claim_id)
+                     VALUES
+                        (:user_id, 'claim_decision', 'Taarifa ya uhakiki wa claim',
+                         :message, :report_id, :claim_id)"
+                );
+                $notifyFinder->execute([
+                    'user_id' => (int) $claim['found_owner_id'],
+                    'message' => $finderMessage,
+                    'report_id' => $claim['found_report_id'],
+                    'claim_id' => $claimId,
+                ]);
+            }
 
             $log = $pdo->prepare(
                 'INSERT INTO case_activity_logs (report_id, actor_user_id, action, details)
@@ -223,7 +249,7 @@ final class OfficerClaimController
                 $pdo->rollBack();
             }
 
-            error_log('Officer claim decision failed: ' . $exception->getMessage());
+            error_log('Msimamizi claim decision failed: ' . $exception->getMessage());
             JsonResponse::send([
                 'success' => false,
                 'message' => 'Uamuzi haukuhifadhiwa. Tafadhali jaribu tena.',
@@ -330,7 +356,7 @@ final class OfficerClaimController
                 "INSERT INTO notifications
                     (user_id, event_type, title, message, related_report_id, related_claim_id)
                  VALUES (:user_id, 'item_handed_over', 'Makabidhiano yamekamilika',
-                         'Makabidhiano ya kitu chako yameandikishwa na Officer.', :report_id, :claim_id)"
+                         'Makabidhiano ya kitu chako yameandikishwa na Msimamizi.', :report_id, :claim_id)"
             );
             $notify->execute([
                 'user_id' => $claim['claimant_user_id'],
@@ -345,7 +371,7 @@ final class OfficerClaimController
                         (user_id, event_type, title, message, related_report_id, related_claim_id)
                      VALUES
                         (:user_id, 'item_handed_over', 'Kesi ya kitu ulichopata imefungwa',
-                         'Officer amekamilisha makabidhiano ya kitu ulichoripoti kukipata.',
+                         'Msimamizi amekamilisha makabidhiano ya kitu ulichoripoti kukipata.',
                          :report_id, :claim_id)"
                 );
                 $notifyFinder->execute([
