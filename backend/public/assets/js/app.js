@@ -26,6 +26,23 @@
     })[char]);
   }
 
+  function showWhatsAppShare(url) {
+    if (!url || !url.startsWith('https://wa.me/?text=')) return;
+    const node = document.createElement('div');
+    node.className = 'app-toast';
+    const label = document.createElement('span');
+    label.textContent = 'Ujumbe wa ripoti uko tayari. ';
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Shiriki WhatsApp';
+    link.className = 'text-white fw-bold';
+    node.append(label, link);
+    toastRegion.appendChild(node);
+    window.setTimeout(() => node.remove(), 10000);
+  }
+
   function toast(message, type = 'success') {
     const node = document.createElement('div');
     node.className = 'app-toast' + (type === 'error' ? ' error' : '');
@@ -775,7 +792,7 @@
         const data = reportId
           ? await api('/api/reports/' + encodeURIComponent(reportId), { method: 'PATCH', body })
           : await api('/api/reports', { method: 'POST', body });
-        if (images.length) {
+        if (!reportId && data.whatsapp_share_url) showWhatsAppShare(data.whatsapp_share_url);\n        if (images.length) {
           const failures = [];
           for (const image of images) {
             try { await uploadReportImage(reportId || data.id, image); }
