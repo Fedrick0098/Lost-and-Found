@@ -205,9 +205,26 @@ final class MatchingService
 
     private static function daysApart(string $first, string $second): ?int
     {
+        if (!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $first)
+            || !preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $second)) {
+            return null;
+        }
+
         try {
-            $firstDate = new DateTimeImmutable($first);
-            $secondDate = new DateTimeImmutable($second);
+            $firstDate = DateTimeImmutable::createFromFormat('!Y-m-d', $first);
+            $firstErrors = DateTimeImmutable::getLastErrors();
+            $secondDate = DateTimeImmutable::createFromFormat('!Y-m-d', $second);
+            $secondErrors = DateTimeImmutable::getLastErrors();
+
+            if (!$firstDate || !$secondDate
+                || ($firstErrors !== false
+                    && ($firstErrors['warning_count'] > 0 || $firstErrors['error_count'] > 0))
+                || ($secondErrors !== false
+                    && ($secondErrors['warning_count'] > 0 || $secondErrors['error_count'] > 0))
+                || $firstDate->format('Y-m-d') !== $first
+                || $secondDate->format('Y-m-d') !== $second) {
+                return null;
+            }
 
             return (int) $firstDate->diff($secondDate)->days;
         } catch (Throwable $exception) {
