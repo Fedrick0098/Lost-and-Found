@@ -47,6 +47,21 @@ try {
   const landingOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   check('landing page renders on a 390px mobile viewport without horizontal overflow', !landingOverflow);
 
+  await mobile.locator('[data-language-choice="en"]').click();
+  await mobile.waitForFunction(() => document.documentElement.lang === 'en' &&
+    document.querySelector('.landing-hero h1')?.textContent.includes('Lost something?'));
+  check('EN language switch translates the landing page into English',
+    await mobile.locator('[data-language-choice="en"]').getAttribute('aria-pressed') === 'true');
+  await mobile.reload({ waitUntil: 'domcontentloaded' });
+  await mobile.waitForFunction(() => document.documentElement.lang === 'en' &&
+    document.querySelector('.landing-hero h1')?.textContent.includes('Lost something?'));
+  check('English language preference persists after page reload', true);
+  await mobile.locator('[data-language-choice="sw"]').click();
+  await mobile.waitForFunction(() => document.documentElement.lang === 'sw' &&
+    document.querySelector('.landing-hero h1')?.textContent.includes('Kitu kimepotea?'));
+  check('KISW language switch restores the Kiswahili landing page',
+    await mobile.locator('[data-language-choice="sw"]').getAttribute('aria-pressed') === 'true');
+
   await mobile.getByRole('button', { name: 'Dark', exact: true }).click();
   check('landing theme switch changes the document theme', await mobile.locator('body').getAttribute('data-theme') === 'dark');
   await mobile.reload({ waitUntil: 'domcontentloaded' });
