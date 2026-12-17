@@ -21,6 +21,52 @@ final class CommunicationController
         ]);
     }
 
+    public static function createCourse(PDO $pdo, array $input): void
+    {
+        $code = $input['code'] ?? null;
+        $name = $input['name'] ?? null;
+        $faculty = $input['faculty'] ?? null;
+
+        if (!is_string($code) || !is_string($name)
+            || ($faculty !== null && !is_string($faculty))) {
+            self::error('Taarifa za course haziko kwenye muundo sahihi.');
+        }
+
+        $code = strtoupper(trim($code));
+        $name = trim($name);
+        $faculty = is_string($faculty) ? trim($faculty) : '';
+
+        if (!preg_match('/^[A-Z0-9._-]{2,30}$/', $code)
+            || mb_strlen($name) < 2 || mb_strlen($name) > 150
+            || mb_strlen($faculty) > 150) {
+            self::error('Course code au jina la course si sahihi.');
+        }
+
+        try {
+            $statement = $pdo->prepare(
+                'INSERT INTO courses (code, name, faculty)
+                 VALUES (:code, :name, :faculty)'
+            );
+            $statement->execute([
+                'code' => $code,
+                'name' => $name,
+                'faculty' => $faculty !== '' ? $faculty : null,
+            ]);
+        } catch (\\PDOException $exception) {
+            if ($exception->getCode() === '23000') {
+                self::error('Course code hii tayari ipo.');
+            }
+            error_log('Course creation failed: ' . $exception->getMessage());
+            JsonResponse::send(['success' => false, 'message' => 'Course haikuongezwa.'], 500);
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Course imeongezwa.',
+            'data' => ['course_id' => (int) $pdo->lastInsertId()],
+        ], 201);
+    }
+
     public static function announcements(PDO $pdo, array $user): void
     {
         if ($user['role'] === 'admin') {
