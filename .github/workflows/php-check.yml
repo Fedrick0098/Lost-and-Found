@@ -30,6 +30,8 @@ jobs:
         run: php backend/tests/MatchingServiceTest.php
       - name: Run WhatsApp share privacy tests
         run: php backend/tests/WhatsAppShareMessageTest.php
+      - name: Run claim workflow security contract tests
+        run: php backend/tests/ClaimWorkflowContractTest.php
 
       - name: Validate frontend JavaScript syntax
         run: node --check backend/public/assets/js/app.js
