@@ -566,15 +566,23 @@ if ($whatsappGroupsRoute || $whatsappGroupDelete || $whatsappReportsRoute || $wh
 
 $adminPlatformGroupsRoute = $path === '/api/admin/groups';
 $adminPlatformGroupDelete = preg_match('#^/api/admin/groups/([1-9][0-9]*)$#', $path, $platformGroupDeleteMatches) === 1;
+$adminPlatformGroupMembers = preg_match('#^/api/admin/groups/([1-9][0-9]*)/members$#', $path, $platformGroupMembersMatches) === 1;
+$adminPlatformGroupMember = preg_match('#^/api/admin/groups/([1-9][0-9]*)/members/([1-9][0-9]*)$#', $path, $platformGroupMemberMatches) === 1;
 $memberPlatformGroupsRoute = $path === '/api/groups';
 $platformGroupReportsMatch = preg_match('#^/api/groups/([1-9][0-9]*)/reports$#', $path, $platformGroupReportsMatches) === 1;
 
-if ($adminPlatformGroupsRoute || $adminPlatformGroupDelete) {
-    $requiredMethod = $adminPlatformGroupsRoute
-        ? ($method === 'GET' ? 'GET' : 'POST')
-        : 'DELETE';
-    if ($method !== $requiredMethod) {
-        header('Allow: ' . ($adminPlatformGroupsRoute ? 'GET, POST' : 'DELETE'));
+if ($adminPlatformGroupsRoute || $adminPlatformGroupDelete || $adminPlatformGroupMembers || $adminPlatformGroupMember) {
+    if ($adminPlatformGroupsRoute) {
+        $allowedMethods = 'GET, POST';
+    } elseif ($adminPlatformGroupMembers) {
+        $allowedMethods = 'GET, POST';
+    } elseif ($adminPlatformGroupMember) {
+        $allowedMethods = 'DELETE';
+    } else {
+        $allowedMethods = 'DELETE';
+    }
+    if (!in_array($method, explode(', ', $allowedMethods), true)) {
+        header('Allow: ' . $allowedMethods);
         JsonResponse::send(['success' => false, 'message' => 'Method not allowed.'], 405);
     }
     if ($method !== 'GET' && !SessionManager::verifyCsrf()) {
@@ -583,14 +591,21 @@ if ($adminPlatformGroupsRoute || $adminPlatformGroupDelete) {
     try {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
-        $admin = AuthGuard::requireRole($pdo, ['admin']);
+        AuthGuard::requireRole($pdo, ['admin']);
         if ($adminPlatformGroupsRoute && $method === 'GET') {
-            PlatformGroupController::index($pdo, $admin);
-        }
-        if ($adminPlatformGroupsRoute && $method === 'POST') {
+            PlatformGroupController::index($pdo, ['role' => 'admin']);
+        } elseif ($adminPlatformGroupsRoute && $method === 'POST') {
+            $admin = AuthGuard::requireRole($pdo, ['admin']);
             PlatformGroupController::create($pdo, Request::json(), (int) $admin['id']);
+        } elseif ($adminPlatformGroupMembers && $method === 'GET') {
+            PlatformGroupController::members($pdo, (int) $platformGroupMembersMatches[1]);
+        } elseif ($adminPlatformGroupMembers && $method === 'POST') {
+            PlatformGroupController::addMember($pdo, (int) $platformGroupMembersMatches[1], Request::json());
+        } elseif ($adminPlatformGroupMember && $method === 'DELETE') {
+            PlatformGroupController::removeMember($pdo, (int) $platformGroupMemberMatches[1], (int) $platformGroupMemberMatches[2]);
+        } elseif ($adminPlatformGroupDelete) {
+            PlatformGroupController::delete($pdo, (int) $platformGroupDeleteMatches[1]);
         }
-        PlatformGroupController::delete($pdo, (int) $platformGroupDeleteMatches[1]);
     } catch (Throwable $exception) {
         error_log('Platform group administration failed: ' . $exception->getMessage());
         JsonResponse::send(['success' => false, 'message' => 'Huduma ya groups haipatikani kwa sasa.'], 503);
