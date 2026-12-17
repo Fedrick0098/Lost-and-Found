@@ -214,7 +214,8 @@
     state.user = null;
     const registerFields = mode === 'register'
       ? '<div class="mb-3"><label class="form-label" for="full-name">Jina kamili</label><input class="form-control" id="full-name" name="full_name" autocomplete="name" required minlength="2" maxlength="150"></div>' +
-        '<div class="mb-3"><label class="form-label" for="phone">Namba ya simu (hiari)</label><input class="form-control" id="phone" name="phone" autocomplete="tel" maxlength="30"></div>'
+        '<div class="mb-3"><label class="form-label" for="phone">Namba ya simu (hiari)</label><input class="form-control" id="phone" name="phone" autocomplete="tel" maxlength="30"></div>' +
+        '<div class="mb-3"><label class="form-label" for="course-id">Course / Programme</label><select class="form-select" id="course-id" name="course_id"><option value="">Chagua course (hiari kwa sasa)</option></select><div class="form-text">Matangazo ya course yako yataonekana hapa baada ya kuchagua course.</div></div>'
       : '';
     app.innerHTML = `
       <div class="auth-layout">
@@ -252,19 +253,32 @@
           </div>
         </main>
       </div>`;
+    if (mode === 'register') {
+      api('/api/courses').then((data) => {
+        const select = document.getElementById('course-id');
+        if (!select) return;
+        select.innerHTML = '<option value="">Chagua course (hiari)</option>' + (data.courses || []).map((course) =>
+          '<option value="' + escapeHtml(course.id) + '">' + escapeHtml(course.code + ' — ' + course.name) + '</option>'
+        ).join('');
+        if (!data.courses.length) select.disabled = true;
+      }).catch(() => {
+        const select = document.getElementById('course-id');
+        if (select) select.innerHTML = '<option value="">Course hazipatikani kwa sasa</option>';
+      });
+    }
   }
 
   function navItems() {
     if (state.user.role === 'officer') return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti'], ['matches', '◎', 'Possible matches'],
-      ['claims', '✓', 'Claims'], ['notifications', '♧', 'Taarifa']
+      ['claims', '✓', 'Claims'], ['announcements', '▣', 'Matangazo'], ['notifications', '♧', 'Taarifa']
     ];
     if (state.user.role === 'admin') return [
-      ['overview', '⌂', 'Muhtasari'], ['pending', '♙', 'Akaunti zinazosubiri'], ['activity', '▤', 'Historia ya Admin'], ['notifications', '♧', 'Taarifa']
+      ['overview', '⌂', 'Muhtasari'], ['pending', '♙', 'Akaunti zinazosubiri'], ['announcements', '▣', 'Matangazo'], ['activity', '▤', 'Historia ya Admin'], ['notifications', '♧', 'Taarifa']
     ];
     return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zangu'], ['create', '+', 'Ripoti kitu'],
-      ['matches', '◎', 'Possible matches'], ['claims', '✓', 'Claims zangu'], ['notifications', '♧', 'Taarifa']
+      ['matches', '◎', 'Possible matches'], ['claims', '✓', 'Claims zangu'], ['announcements', '▣', 'Matangazo'], ['notifications', '♧', 'Taarifa']
     ];
   }
 
@@ -355,6 +369,7 @@
           emptyState('✓', 'Bado huna claim', 'Ukiwa na possible match, unaweza kuwasilisha claim kwa Officer.'));
       return;
     }
+    if (tab === 'announcements') { await renderAnnouncements(); return; }
     if (tab === 'notifications') { await renderNotifications(); return; }
   }
 
@@ -499,6 +514,7 @@
           emptyState('✓', 'Hakuna claim', 'Claims za wanachuo zitaonekana hapa.'));
       return;
     }
+    if (tab === 'announcements') { await renderAnnouncements(); return; }
     if (tab === 'notifications') { await renderNotifications(); return; }
   }
 
@@ -627,7 +643,39 @@
         }).join('') : emptyState('▤', 'Hakuna historia bado', 'Mabadiliko ya akaunti yataonekana hapa.'));
       return;
     }
+    if (tab === 'announcements') { await renderAdminAnnouncements(); return; }
     if (tab === 'notifications') { await renderNotifications(); return; }
+  }
+
+  async function renderAnnouncements() {
+    const data = await api('/api/announcements');
+    const items = data.announcements || [];
+    document.getElementById('main-content').innerHTML = heading('Matangazo ya chuo', 'Taarifa za mfumo na matangazo yanayolenga course yako.') +
+      (items.length ? '<div class="panel">' + items.map((item) =>
+        '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(item.title) +
+        '</h3><div class="data-meta">' + escapeHtml(item.course_code || 'Chuo kizima') + ' · ' +
+        escapeHtml(item.author_name || 'Uongozi') + '</div></div><span class="data-meta">' +
+        escapeHtml(dateLabel(item.created_at)) + '</span></div><div class="data-description">' +
+        escapeHtml(item.message).replace(/\\n/g, '<br>') + '</div></article>'
+      ).join('') + '</div>' : emptyState('▣', 'Hakuna matangazo bado', 'Matangazo mapya yataonekana hapa.'));
+  }
+
+  async function renderAdminAnnouncements() {
+    const [courses, announcements] = await Promise.all([api('/api/courses'), api('/api/announcements')]);
+    const options = (courses.courses || []).map((course) =>
+      '<option value="' + escapeHtml(course.id) + '">' + escapeHtml(course.code + ' — ' + course.name) + '</option>'
+    ).join('');
+    document.getElementById('main-content').innerHTML = heading('Matangazo ya chuo', 'Chapisha taarifa kwa chuo kizima au course maalum.') +
+      '<form id="announcement-form" class="panel mb-4"><div class="mb-3"><label class="form-label" for="announcement-title">Kichwa cha tangazo</label><input class="form-control" id="announcement-title" name="title" required minlength="3" maxlength="150"></div>' +
+      '<div class="mb-3"><label class="form-label" for="announcement-course">Walengwa</label><select class="form-select" id="announcement-course" name="course_id"><option value="">Chuo kizima</option>' + options + '</select></div>' +
+      '<div class="mb-3"><label class="form-label" for="announcement-message">Ujumbe</label><textarea class="form-control" id="announcement-message" name="message" rows="4" required minlength="5" maxlength="5000"></textarea></div>' +
+      '<button class="btn btn-success" type="submit">Chapisha tangazo</button></form>' +
+      '<h2 class="section-title">Matangazo yaliyopita</h2>' +
+      ((announcements.announcements || []).length ? '<div class="panel">' + announcements.announcements.map((item) =>
+        '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(item.title) +
+        '</h3><div class="data-meta">' + escapeHtml(item.course_code || 'Chuo kizima') + '</div></div><span class="data-meta">' +
+        escapeHtml(dateLabel(item.created_at)) + '</span></div><div class="data-description">' + escapeHtml(item.message) + '</div></article>'
+      ).join('') + '</div>' : emptyState('▣', 'Bado hakuna matangazo', 'Tangazo utakalochapisha litaonekana hapa.'));
   }
 
   async function renderNotifications() {
@@ -670,6 +718,22 @@
         feedback.textContent = error.message;
         button.disabled = false;
         button.textContent = mode === 'login' ? 'Ingia kwenye akaunti' : 'Tuma usajili';
+      }
+      return;
+    }
+    if (form.id === 'announcement-form') {
+      event.preventDefault();
+      const body = Object.fromEntries(new FormData(form).entries());
+      body.course_id = body.course_id || null;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true; button.textContent = 'Inachapisha...';
+      try {
+        const result = await api('/api/announcements', { method: 'POST', body });
+        toast('Tangazo limechapishwa. Notifications zimetumwa kwa wanachuo ' + result.notifications_sent + '.');
+        loadTab('announcements');
+      } catch (error) {
+        toast(error.message, 'error');
+        button.disabled = false; button.textContent = 'Chapisha tangazo';
       }
       return;
     }
