@@ -275,11 +275,12 @@ final class OfficerClaimController
                 ], 409);
             }
 
-            if ($claim['lost_status'] === 'returned' || $claim['found_status'] === 'returned') {
+            if ($claim['lost_status'] !== 'claim_pending'
+                || $claim['found_status'] !== 'claim_pending') {
                 $pdo->rollBack();
                 JsonResponse::send([
                     'success' => false,
-                    'message' => 'Makabidhiano ya report hii tayari yamekamilika.',
+                    'message' => 'Report zote mbili lazima ziwe kwenye hatua ya kusubiri makabidhiano.',
                 ], 409);
             }
 
