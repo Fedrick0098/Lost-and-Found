@@ -353,7 +353,11 @@ final class ReportController
                 'details' => 'Mmiliki amesasisha taarifa za ripoti.',
             ]);
 
-            MatchingService::generateForReport($pdo, $reportId);
+            try {
+                MatchingService::generateForReport($pdo, $reportId);
+            } catch (Throwable $matchingException) {
+                error_log('Matching refresh failed for updated report ' . $reportId . ': ' . $matchingException->getMessage());
+            }
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
