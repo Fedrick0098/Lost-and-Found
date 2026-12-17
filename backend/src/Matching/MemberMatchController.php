@@ -28,7 +28,7 @@ final class MemberMatchController
              INNER JOIN reports lost ON lost.id = m.lost_report_id
              INNER JOIN reports found ON found.id = m.found_report_id
              WHERE lost.user_id = :user_id
-               AND m.review_status IN ('suggested', 'officer_review')
+               AND m.review_status IN ('suggested', 'officer_review', 'confirmed')
                AND lost.status NOT IN ('claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived')
                AND found.status NOT IN ('claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived')"
         );
@@ -57,7 +57,7 @@ final class MemberMatchController
              INNER JOIN reports found ON found.id = m.found_report_id
              INNER JOIN item_categories category ON category.id = lost.category_id
              WHERE lost.user_id = :user_id
-               AND m.review_status IN ('suggested', 'officer_review')
+               AND m.review_status IN ('suggested', 'officer_review', 'confirmed')
                AND lost.status NOT IN ('claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived')
                AND found.status NOT IN ('claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived')
              ORDER BY m.score DESC, m.created_at DESC
