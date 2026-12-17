@@ -255,6 +255,24 @@ check('Completed handover marks the Finder report as returned', () => {
   assert.equal(JSON.stringify(report ?? {}).includes('Lost-and-Found Office'), false);
 });
 
+const lostNotifications = await lostStudent.request('GET', '/api/notifications');
+const finderNotifications = await finder.request('GET', '/api/notifications');
+assert.equal(lostNotifications.status, 200, JSON.stringify(lostNotifications.payload));
+assert.equal(finderNotifications.status, 200, JSON.stringify(finderNotifications.payload));
+const lostClaimNotification = lostNotifications.payload?.data?.notifications?.find(item => item.related_claim_id === claimId);
+const finderClaimNotification = finderNotifications.payload?.data?.notifications?.find(item => item.related_claim_id === claimId);
+check('Each Student receives their own claim-related notification', () => {
+  assert.ok(lostClaimNotification?.id > 0);
+  assert.ok(finderClaimNotification?.id > 0);
+  assert.notEqual(lostClaimNotification.id, finderClaimNotification.id);
+});
+
+const crossUserNotificationRead = await lostStudent.request('PATCH', `/api/notifications/${finderClaimNotification.id}/read`);
+check('Student cannot mark another Student notification as read', () => assert.equal(crossUserNotificationRead.status, 404));
+
+const ownNotificationRead = await finder.request('PATCH', `/api/notifications/${finderClaimNotification.id}/read`);
+check('Student can mark their own notification as read', () => assert.equal(ownNotificationRead.status, 200));
+
 const throttledLogin = new ApiSession('throttled-login');
 await throttledLogin.initializeCsrf();
 for (let attempt = 0; attempt < 26; attempt += 1) {
