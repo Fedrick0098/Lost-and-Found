@@ -26,7 +26,7 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 3. Copy `backend/config/database.example.php` to `backend/config/local.php` and adjust the database credentials.
 4. The PHP application uses PDO. Ensure the `pdo_mysql` extension is enabled.
 
-The initial database schema is a foundation. For an existing database, apply any missing earlier migrations first. Then run `database/migrations/004_consolidate_officer_into_admin.sql` once to move existing Officer accounts into Admin, followed by `database/migrations/005_create_whatsapp_share_logs.sql` to enable WhatsApp group-share history; do not re-import the full schema. Fresh databases created from the updated schema have only Student and Admin roles. The Admin WhatsApp workspace prepares public-safe messages, opens WhatsApp for manual group selection, and records the group name when an Admin confirms sharing. It does not send messages automatically or verify WhatsApp delivery.
+The initial database schema is a foundation. For an existing database, apply any missing earlier migrations first. Then run `database/migrations/004_consolidate_officer_into_admin.sql` once to move existing Officer accounts into Admin, followed by `database/migrations/005_create_whatsapp_share_logs.sql` to enable WhatsApp group-share history; do not re-import the full schema. Fresh databases created from the updated `database/schema.sql` already include the share-history table and have only Student and Admin roles. The Admin WhatsApp workspace prepares public-safe messages, opens WhatsApp for manual group selection, and records the group name when an Admin confirms sharing. It does not send messages automatically or verify WhatsApp delivery.
 
 ## Running the web application locally
 
