@@ -93,7 +93,7 @@ final class ReportController
         }
 
         $categoryStatement = $pdo->prepare(
-            'SELECT id FROM item_categories WHERE id = :id AND is_active = 1 LIMIT 1"
+            'SELECT id FROM item_categories WHERE id = :id AND is_active = 1 LIMIT 1'
         );
         $categoryStatement->execute(['id' => $categoryId]);
 
@@ -204,11 +204,11 @@ final class ReportController
                     r.description, r.colour, r.brand_model, r.incident_date,
                     r.approximate_time, r.location, r.custody_location,
                     r.status, r.created_at, c.name AS category,
-                    (SELECT JSON_ARRAYAGG(JSON_OBJECT(\'id\', a.id)) FROM report_attachments a WHERE a.report_id = r.id) AS attachments
+                    (SELECT JSON_ARRAYAGG(JSON_OBJECT('id', a.id)) FROM report_attachments a WHERE a.report_id = r.id) AS attachments
              FROM reports r
              INNER JOIN item_categories c ON c.id = r.category_id
              WHERE r.user_id = :user_id
-             ORDER BY r.created_at DESC'
+             ORDER BY r.created_at DESC"
         );
         $statement->execute(['user_id' => $user['id']]);
 
