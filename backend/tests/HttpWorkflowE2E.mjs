@@ -149,6 +149,22 @@ const admin = new ApiSession('admin');
 const adminUser = await admin.login(fixture.admin);
 check('Admin login returns the Admin role', () => assert.equal(adminUser.role, 'admin'));
 
+const courseCode = `E2E${Date.now()}`;
+const courseCreation = await admin.request('POST', '/api/courses', {
+  code: courseCode,
+  name: 'HTTP E2E Test Course',
+  faculty: 'HTTP E2E Faculty',
+});
+check('Admin can create a course through the session-protected endpoint', () => {
+  assert.equal(courseCreation.status, 201, JSON.stringify(courseCreation.payload));
+  assert.ok(courseCreation.payload?.data?.course_id > 0);
+});
+const studentCourseCreation = await lostStudent.request('POST', '/api/courses', {
+  code: `STU${Date.now()}`,
+  name: 'Student Must Not Create Courses',
+});
+check('Student cannot create courses', () => assert.equal(studentCourseCreation.status, 403));
+
 const studentMatchingSettings = await lostStudent.request('GET', '/api/admin/settings/matching');
 check('Student cannot read Admin-only Matching Engine settings', () => assert.equal(studentMatchingSettings.status, 403));
 
