@@ -149,6 +149,15 @@ const admin = new ApiSession('admin');
 const adminUser = await admin.login(fixture.admin);
 check('Admin login returns the Admin role', () => assert.equal(adminUser.role, 'admin'));
 
+const adminFoundDetails = await admin.request('GET', `/api/officer/reports/${foundReport.payload.data.id}`);
+check('Admin can inspect confidential found-item custody details', () => {
+  assert.equal(adminFoundDetails.status, 200);
+  assert.equal(adminFoundDetails.payload?.data?.report?.custody_location, 'Lost-and-Found Office, RUCU');
+});
+
+const studentAdminReportDetails = await finder.request('GET', `/api/officer/reports/${foundReport.payload.data.id}`);
+check('Student cannot access Admin-only confidential report details', () => assert.equal(studentAdminReportDetails.status, 403));
+
 const adminMatches = await admin.request('GET', '/api/officer/matches');
 assert.equal(adminMatches.status, 200, JSON.stringify(adminMatches.payload));
 check('Admin can inspect the central match queue', () => assert.ok(adminMatches.payload?.data?.matches?.some(item => item.id === match.id)));
@@ -212,6 +221,8 @@ check('Completed handover marks the Finder report as returned', () => {
   assert.equal(finalFinderReports.status, 200);
   const report = finalFinderReports.payload?.data?.reports?.find(item => item.report_type === 'found');
   assert.equal(report?.status, 'returned');
+  assert.equal(Object.hasOwn(report ?? {}, 'custody_location'), false);
+  assert.equal(JSON.stringify(report ?? {}).includes('Lost-and-Found Office'), false);
 });
 
 process.stdout.write(`HTTP workflow E2E passed: ${checks.length} checks.\n`);
