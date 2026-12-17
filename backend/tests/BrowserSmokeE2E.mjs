@@ -107,8 +107,28 @@ try {
   check('Admin can open Matching Engine configuration',
     await adminPage.locator('#matching-settings-form').isVisible() &&
     await adminPage.locator('#matching-weight-item_name').inputValue() === '20');
+
+  await adminPage.locator('#matching-minimum-score').fill('31');
+  await adminPage.locator('#matching-settings-form button[type="submit"]').click();
+  await adminPage.waitForFunction(() =>
+    document.querySelector('#matching-minimum-score')?.value === '31');
+  await adminPage.getByRole('button', { name: 'Groups za mfumo' }).click();
+  await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
+  await adminPage.getByRole('button', { name: 'Mipangilio ya matching' }).click();
+  await adminPage.locator('#matching-settings-form').waitFor({ state: 'visible' });
+  check('Admin can save Matching Engine settings and reload the persisted value',
+    await adminPage.locator('#matching-minimum-score').inputValue() === '31');
+
   await adminPage.locator('[data-theme-choice="dark"]').click();
   check('signed-in Admin can switch theme', await adminPage.locator('body').getAttribute('data-theme') === 'dark');
+
+  const adminMobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  await signIn(adminMobile, fixture.admin, 'Admin mobile');
+  const adminMobileOverflow = await adminMobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  check('Admin dashboard fits a 390px mobile viewport without horizontal overflow', !adminMobileOverflow);
+  await openMobileNav(adminMobile, 'matching-settings');
+  await adminMobile.locator('#matching-settings-form').waitFor({ state: 'visible' });
+  check('Admin can open Matching Engine settings on a mobile viewport', true);
 
   process.stdout.write(`Browser smoke E2E passed: ${checks.length} checks.\n`);
 } finally {
