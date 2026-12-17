@@ -76,6 +76,11 @@ try {
   await adminPage.getByRole('button', { name: 'Groups za mfumo' }).click();
   await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
   check('Admin can navigate to centralized groups screen', true);
+  await adminPage.getByRole('button', { name: 'Mipangilio ya matching' }).click();
+  await adminPage.getByRole('heading', { name: 'Mipangilio ya Matching Engine' }).waitFor();
+  check('Admin can open Matching Engine configuration',
+    await adminPage.locator('#matching-settings-form').isVisible() &&
+    await adminPage.locator('#matching-weight-item_name').inputValue() === '20');
   await adminPage.getByRole('button', { name: 'Dark', exact: true }).click();
   check('signed-in Admin can switch theme', await adminPage.locator('body').getAttribute('data-theme') === 'dark');
 
