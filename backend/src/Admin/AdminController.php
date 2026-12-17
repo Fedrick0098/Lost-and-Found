@@ -235,7 +235,7 @@ final class AdminController
                 $roleId = $roleStatement->fetchColumn();
 
                 if ($roleId === false) {
-                    throw new \\RuntimeException('Configured role was not found.');
+                    throw new \RuntimeException('Configured role was not found.');
                 }
             }
 
