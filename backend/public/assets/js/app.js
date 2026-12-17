@@ -792,7 +792,8 @@
         const data = reportId
           ? await api('/api/reports/' + encodeURIComponent(reportId), { method: 'PATCH', body })
           : await api('/api/reports', { method: 'POST', body });
-        if (!reportId && data.whatsapp_share_url) showWhatsAppShare(data.whatsapp_share_url);\n        if (images.length) {
+        if (!reportId && data.whatsapp_share_url) showWhatsAppShare(data.whatsapp_share_url);
+        if (images.length) {
           const failures = [];
           for (const image of images) {
             try { await uploadReportImage(reportId || data.id, image); }
