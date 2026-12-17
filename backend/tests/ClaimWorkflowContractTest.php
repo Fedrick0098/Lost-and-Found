@@ -32,6 +32,18 @@ $memberMatches = $read('src/Matching/MemberMatchController.php');
 $notifications = $read('src/Notifications/NotificationController.php');
 $attachments = $read('src/Reports/ReportAttachmentController.php');
 $authGuard = $read('src/Security/AuthGuard.php');
+$matchingServiceRequire = "require_once __DIR__ . '/../src/Matching/MatchingService.php';";
+$reportControllerRequire = "require_once __DIR__ . '/../src/Reports/ReportController.php';";
+$matchingServicePosition = strpos($routes, $matchingServiceRequire);
+$reportControllerPosition = strpos($routes, $reportControllerRequire);
+
+expectContract(
+    $matchingServicePosition !== false
+        && $reportControllerPosition !== false
+        && $matchingServicePosition < $reportControllerPosition,
+    'The HTTP front controller must load MatchingService before ReportController uses it.'
+);
+
 
 $legacyRoleAllowlist = <<<'SOURCE'
 ['student', 'officer', 'admin']
