@@ -1,1 +1,44 @@
-# Lost-and-Found
+# University Lost-and-Found Items Management System
+
+A responsive, centralized platform for reporting lost and found items, identifying possible matches, notifying users, verifying ownership through an authorized Lost-and-Found Officer, and recording item handovers.
+
+## Technology direction
+
+- Frontend: HTML5, CSS3, JavaScript, Bootstrap 5 (local assets; no CDN dependency).
+- Backend: PHP with PDO and REST-style endpoints.
+- Database: MySQL.
+- Matching: a modular attribute-scoring engine; Python is optional and will only be introduced if testing demonstrates a clear need.
+- Notifications: in-app notifications are the baseline. SMS and WhatsApp are optional integrations subject to supported APIs, permissions, availability, and cost.
+
+## Project principles
+
+- A possible match is not proof of ownership.
+- Only authorized officers may access confidential ownership clues.
+- The server enforces role permissions; frontend hiding is not a security boundary.
+- External messaging outages must not interrupt reporting or matching.
+- Build the core responsive web workflow before considering native mobile applications.
+- Keep the architecture modular and avoid unnecessary microservices or unrelated features.
+
+## Initial setup
+
+1. Install XAMPP with PHP and MySQL.
+2. Create the database by importing `database/schema.sql` using phpMyAdmin or the MySQL CLI.
+3. Copy `backend/config/database.example.php` to `backend/config/local.php` and adjust the database credentials.
+4. The PHP application uses PDO. Ensure the `pdo_mysql` extension is enabled.
+
+The initial database schema is a foundation; application modules and API endpoints will be added incrementally.
+
+## Core workflow
+
+1. A university member registers and signs in.
+2. The member submits a lost or found report.
+3. The backend validates and stores the report with a unique reference.
+4. The matching engine compares relevant non-secret attributes and ranks possible matches.
+5. The system notifies relevant users.
+6. A claimant submits an ownership claim.
+7. An authorized officer reviews the case and confidential evidence.
+8. The officer records the decision and actual handover before the case is closed.
+
+## Security note
+
+Never expose private ownership clues in public reports, search results, notifications, or ordinary user API responses. Store the clue separately and protect it with encryption and officer-only authorization in the application layer.
