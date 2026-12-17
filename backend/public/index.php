@@ -176,6 +176,53 @@ if ($isPendingUsersRoute || $adminStatusMatch) {
     }
 }
 
+
+$reportCategoriesRoute = $path === '/api/reports/categories';
+$myReportsRoute = $path === '/api/reports/mine';
+$createReportRoute = $path === '/api/reports';
+
+if ($reportCategoriesRoute || $myReportsRoute || $createReportRoute) {
+    $requiredMethod = $createReportRoute ? 'POST' : 'GET';
+
+    if ($method !== $requiredMethod) {
+        header('Allow: ' . $requiredMethod);
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Method not allowed.',
+        ], 405);
+    }
+
+    if ($createReportRoute && !SessionManager::verifyCsrf()) {
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'CSRF token haipo au si sahihi. Pata token mpya kisha jaribu tena.',
+        ], 419);
+    }
+
+    try {
+        /** @var PDO $pdo */
+        $pdo = require __DIR__ . '/../config/database.php';
+
+        if ($reportCategoriesRoute) {
+            ReportController::categories($pdo);
+        }
+
+        $user = AuthGuard::requireRole($pdo, ['student', 'officer', 'admin']);
+
+        if ($myReportsRoute) {
+            ReportController::mine($pdo, $user);
+        }
+
+        ReportController::create($pdo, Request::json(), $user);
+    } catch (Throwable $exception) {
+        error_log('Report request failed: ' . $exception->getMessage());
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Huduma haipatikani kwa sasa. Tafadhali jaribu tena.',
+        ], 503);
+    }
+}
+
 JsonResponse::send([
     'success' => false,
     'message' => 'API endpoint not found.',
