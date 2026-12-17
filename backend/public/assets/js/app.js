@@ -666,6 +666,7 @@
       '<option value="' + escapeHtml(course.id) + '">' + escapeHtml(course.code + ' — ' + course.name) + '</option>'
     ).join('');
     document.getElementById('main-content').innerHTML = heading('Matangazo ya chuo', 'Chapisha taarifa kwa chuo kizima au course maalum.') +
+      '<form id="course-form" class="panel mb-3"><h2 class="section-title">Ongeza course</h2><div class="row g-3"><div class="col-md-3"><label class="form-label" for="course-code">Course code</label><input class="form-control" id="course-code" name="code" required maxlength="30" placeholder="BCS"></div><div class="col-md-5"><label class="form-label" for="course-name">Jina la course / programme</label><input class="form-control" id="course-name" name="name" required maxlength="150"></div><div class="col-md-4"><label class="form-label" for="course-faculty">Faculty / School (hiari)</label><input class="form-control" id="course-faculty" name="faculty" maxlength="150"></div></div><button class="btn btn-outline-success mt-3" type="submit">Ongeza course</button></form>' +
       '<form id="announcement-form" class="panel mb-4"><div class="mb-3"><label class="form-label" for="announcement-title">Kichwa cha tangazo</label><input class="form-control" id="announcement-title" name="title" required minlength="3" maxlength="150"></div>' +
       '<div class="mb-3"><label class="form-label" for="announcement-course">Walengwa</label><select class="form-select" id="announcement-course" name="course_id"><option value="">Chuo kizima</option>' + options + '</select></div>' +
       '<div class="mb-3"><label class="form-label" for="announcement-message">Ujumbe</label><textarea class="form-control" id="announcement-message" name="message" rows="4" required minlength="5" maxlength="5000"></textarea></div>' +
@@ -718,6 +719,22 @@
         feedback.textContent = error.message;
         button.disabled = false;
         button.textContent = mode === 'login' ? 'Ingia kwenye akaunti' : 'Tuma usajili';
+      }
+      return;
+    }
+    if (form.id === 'course-form') {
+      event.preventDefault();
+      const body = Object.fromEntries(new FormData(form).entries());
+      body.faculty = body.faculty || null;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true; button.textContent = 'Inaongeza...';
+      try {
+        await api('/api/courses', { method: 'POST', body });
+        toast('Course imeongezwa. Wanachuo wanaweza kuichagua wakati wa usajili.');
+        loadTab('announcements');
+      } catch (error) {
+        toast(error.message, 'error');
+        button.disabled = false; button.textContent = 'Ongeza course';
       }
       return;
     }
