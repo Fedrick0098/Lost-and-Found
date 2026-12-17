@@ -71,7 +71,7 @@ final class OfficerController
                     r.incident_date, r.approximate_time, r.location,
                     r.custody_location, r.status, r.created_at,
                     c.name AS category, u.full_name AS reporter_name,
-                    (SELECT JSON_ARRAYAGG(JSON_OBJECT('id', a.id)) FROM report_attachments a WHERE a.report_id = r.id) AS attachments
+                    (SELECT JSON_ARRAYAGG(JSON_OBJECT(\'id\', a.id)) FROM report_attachments a WHERE a.report_id = r.id) AS attachments
              FROM reports r
              INNER JOIN item_categories c ON c.id = r.category_id
              INNER JOIN users u ON u.id = r.user_id
