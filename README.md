@@ -54,3 +54,23 @@ This endpoint is a connectivity check only; it does not replace application-leve
 ## Security note
 
 Never expose private ownership clues in public reports, search results, notifications, or ordinary user API responses. Store the clue separately and protect it with encryption and officer-only authorization in the application layer.
+
+
+## Authentication API
+
+All authentication endpoints use JSON. Before sending a state-changing request, obtain a CSRF token:
+
+\`\`\`http
+GET /api/auth/csrf
+\`\`\`
+
+Send the returned token in the \`X-CSRF-Token\` header for registration, login, and logout.
+
+- \`POST /api/auth/register\` — accepts \`full_name\`, \`email\`, \`password\`, and optional \`phone\`. New accounts are assigned the \`student\` role by the server and start as \`pending\`.
+- \`POST /api/auth/login\` — accepts \`email\` and \`password\`. Only active accounts can sign in.
+- \`GET /api/auth/me\` — returns the current authenticated user's public profile.
+- \`POST /api/auth/logout\` — ends the authenticated session.
+
+The session cookie is HttpOnly and SameSite=Lax. HTTPS is detected directly; when TLS terminates at a trusted reverse proxy, set \`APP_FORCE_SECURE_COOKIES=true\` in the application environment. Do not enable cross-origin credential access without a deliberate CORS and CSRF review.
+
+Account approval and officer/admin account provisioning are separate privileged workflows and are not exposed by public registration.
