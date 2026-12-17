@@ -79,16 +79,46 @@
     const formData = new FormData();
     formData.append('image', file);
     const response = await fetch('/api/reports/' + encodeURIComponent(reportId) + '/attachments', {
-      method: 'POST',
-      headers,
-      credentials: 'same-origin',
-      body: formData
+      method: 'POST', headers, credentials: 'same-origin', body: formData
     });
     let payload;
     try { payload = await response.json(); }
     catch (error) { throw new Error('Server imerudisha majibu yasiyo sahihi wakati wa kupakia picha.'); }
     if (!response.ok || payload.success === false) throw new Error(payload.message || 'Picha haikupakiwa.');
     return payload.data || {};
+  }
+
+  function filterableCards(items, renderer, key) {
+    const statuses = [...new Set(items.map((item) => item.status).filter(Boolean))];
+    const types = [...new Set(items.map((item) => item.report_type).filter(Boolean))];
+    return '<div class="filter-toolbar panel mb-3">' +
+      '<input class="form-control" type="search" data-filter-search="' + key + '" placeholder="Tafuta kwa jina, reference, maelezo au eneo..." aria-label="Tafuta taarifa">' +
+      '<select class="form-select" data-filter-status="' + key + '" aria-label="Chuja kwa hali"><option value="">Hali zote</option>' +
+      statuses.map((status) => '<option value="' + escapeHtml(status) + '">' + escapeHtml(statusNames[status] || status) + '</option>').join('') + '</select>' +
+      (types.length ? '<select class="form-select" data-filter-type="' + key + '" aria-label="Chuja aina ya ripoti"><option value="">Aina zote</option>' +
+        types.map((type) => '<option value="' + escapeHtml(type) + '">' + (type === 'lost' ? 'Vilivyopotea' : 'Vilivyopatikana') + '</option>').join('') + '</select>' : '') +
+      '</div><div id="' + key + '-results">' + items.map((item) =>
+        '<div class="filter-item" data-search="' + escapeHtml([item.item_name, item.reference_code, item.description, item.location, item.reporter_name].filter(Boolean).join(' ').toLowerCase()) +
+        '" data-status="' + escapeHtml(item.status || '') + '" data-type="' + escapeHtml(item.report_type || '') + '">' + renderer(item) + '</div>').join('') + '</div>';
+  }
+
+  function applyListFilters(key) {
+    const search = document.querySelector('[data-filter-search="' + key + '"]')?.value.trim().toLowerCase() || '';
+    const status = document.querySelector('[data-filter-status="' + key + '"]')?.value || '';
+    const type = document.querySelector('[data-filter-type="' + key + '"]')?.value || '';
+    const container = document.getElementById(key + '-results');
+    if (!container) return;
+    let visible = 0;
+    container.querySelectorAll('.filter-item').forEach((item) => {
+      const show = item.dataset.search.includes(search) && (!status || item.dataset.status === status) && (!type || item.dataset.type === type);
+      item.hidden = !show;
+      if (show) visible++;
+    });
+    let empty = container.querySelector('.filter-no-results');
+    if (!visible && !empty) {
+      empty = document.createElement('div'); empty.className = 'filter-no-results panel empty-state';
+      empty.textContent = 'Hakuna taarifa inayolingana na utafutaji wako.'; container.appendChild(empty);
+    } else if (visible && empty) empty.remove();
   }
 
   function showLoading(message = 'Inapakia taarifa...') {
@@ -243,7 +273,7 @@
     app.innerHTML = `
       <header class="app-topbar"><div class="topbar-inner">
         <div class="brand-lockup"><div class="brand-symbol">LF</div><div><div class="brand-name">RUCU Lost & Found</div><div class="brand-subtitle">Mfumo wa vitu vilivyopotea na kupatikana</div></div></div>
-        <div class="topbar-actions">${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div><div class="text-secondary" style="font-size:.7rem">${escapeHtml(roleNames[state.user.role] || state.user.role)}</div></div></div><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
+        <div class="topbar-actions">${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div><div class="text-secondary" style="font-size:.7rem">${escapeHtml(roleNames[state.user.role] || state.user.role)}</div></div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
       </div></header>
       <div class="app-layout">
         <aside class="sidebar"><div class="sidebar-label">Menyu kuu</div><nav class="side-nav" id="side-nav"></nav>
@@ -303,8 +333,8 @@
     }
     if (tab === 'reports') {
       const data = await api('/api/reports/mine');
-      main.innerHTML = heading('Ripoti zangu', 'Fuatilia hali ya vitu ulivyoripoti.', '<button class="btn btn-success" data-action="navigate" data-tab="create">+ Ripoti kitu</button>') +
-        (data.reports.length ? data.reports.map(reportCard).join('') :
+      main.innerHTML = heading('Ripoti zangu', 'Fuatilia na tafuta taarifa ulizowasilisha.', '<button class="btn btn-success" data-action="navigate" data-tab="create">+ Ripoti kitu</button>') +
+        (data.reports.length ? filterableCards(data.reports, reportCard, 'student-reports') :
           emptyState('▤', 'Hakuna ripoti bado', 'Anza kwa kutuma taarifa ya kitu kilichopotea au kupatikana.', '<button class="btn btn-success mt-3" data-action="navigate" data-tab="create">Tengeneza ripoti</button>'));
       return;
     }
@@ -397,7 +427,7 @@
       '<div class="col-md-6"><label class="form-label" for="location">Mahali kilipopotea/kupatikana</label><input class="form-control" id="location" name="location" maxlength="180" required></div>' +
       '<div class="col-md-6"><label class="form-label" for="approx-time">Muda (hiari)</label><input class="form-control" type="time" id="approx-time" name="approximate_time"></div>' +
       '<div class="col-12"><label class="form-label" for="distinctive">Alama za kipekee (hiari)</label><textarea class="form-control" id="distinctive" name="distinctive_features" rows="2" maxlength="2000"></textarea></div>' +
-      '<div class="col-12"><label class="form-label" for="report-image">Picha ya kitu (hiari)</label><input class="form-control" type="file" id="report-image" name="image" accept="image/jpeg,image/png,image/webp"><div class="form-text">JPG, PNG au WEBP; ukubwa usizidi MB 5. Epuka kuweka siri ya umiliki kwenye picha inayoonekana kwa wengine.</div></div>' +
+      '<div class="col-12"><label class="form-label" for="report-image">Picha za kitu (hiari)</label><input class="form-control" type="file" id="report-image" name="image" accept="image/jpeg,image/png,image/webp" multiple><div class="form-text">Unaweza kuchagua picha hadi 3. JPG, PNG au WEBP; kila picha isizidi MB 5. Epuka kuweka siri ya umiliki kwenye picha inayoonekana kwa wengine.</div><div id="report-image-feedback" class="form-text" aria-live="polite"></div></div>' +
       '<div class="col-12" id="ownership-field"><div class="secret-panel"><label class="form-label" for="ownership-clue">Siri ya kuthibitisha umiliki</label><textarea class="form-control" id="ownership-clue" name="ownership_clue" rows="2" maxlength="2000" placeholder="Mfano: alama ya ndani, sticker iliyofichika au kitu kilichomo ndani."></textarea><div class="small mt-2">Hii haitatangazwa kwenye ripoti. Officer pekee ndiye atakayeiona wakati wa uhakiki.</div></div></div>' +
       '<div class="col-12 d-none" id="custody-field"><label class="form-label" for="custody-location">Kitu kimehifadhiwa wapi?</label><input class="form-control" id="custody-location" name="custody_location" maxlength="180" placeholder="Mfano: Ofisi ya Lost & Found"></div>' +
       '<div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" data-action="navigate" data-tab="reports">Ghairi</button><button type="submit" class="btn btn-success">Tuma ripoti</button></div></div></form>';
@@ -437,8 +467,8 @@
     }
     if (tab === 'reports') {
       const data = await api('/api/officer/reports');
-      main.innerHTML = heading('Ripoti zote', 'Kagua taarifa za vitu vilivyoripotiwa na wanachuo.') +
-        (data.reports.length ? data.reports.map(officerReportCard).join('') :
+      main.innerHTML = heading('Ripoti zote', 'Tafuta na chuja taarifa za vitu vilivyoripotiwa na wanachuo.') +
+        (data.reports.length ? filterableCards(data.reports, officerReportCard, 'officer-reports') :
           emptyState('▤', 'Hakuna ripoti', 'Ripoti mpya zitaonekana hapa.'));
       return;
     }
