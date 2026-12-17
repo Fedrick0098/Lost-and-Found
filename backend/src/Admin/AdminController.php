@@ -97,10 +97,10 @@ final class AdminController
     ): void {
         $roleName = $input['role'] ?? null;
 
-        if (!is_string($roleName) || !in_array($roleName, ['student', 'officer'], true)) {
+        if (!is_string($roleName) || !in_array($roleName, ['student'], true)) {
             JsonResponse::send([
                 'success' => false,
-                'message' => 'Role inayoruhusiwa ni student au officer.',
+                'message' => 'Role inayoruhusiwa ni student pekee.',
             ], 422);
         }
 
@@ -219,7 +219,7 @@ final class AdminController
         if (!is_string($status) || !in_array($status, ['active', 'suspended'], true)
             || ($requestedRole !== null
                 && (!is_string($requestedRole)
-                    || !in_array($requestedRole, ['student', 'officer'], true)
+                    || !in_array($requestedRole, ['student'], true)
                     || $status !== 'active'))) {
             JsonResponse::send([
                 'success' => false,
@@ -348,9 +348,7 @@ final class AdminController
                 $notify->execute([
                     'user_id' => $targetUserId,
                     'title' => 'Akaunti imeidhinishwa',
-                    'message' => $requestedRole === 'officer'
-                        ? 'Akaunti yako imeidhinishwa na umepewa nafasi ya Officer.'
-                        : 'Akaunti yako imeidhinishwa. Sasa unaweza kuingia kwenye mfumo.',
+                    'message' => 'Akaunti yako imeidhinishwa. Sasa unaweza kuingia kwenye mfumo.',
                 ]);
             }
 
