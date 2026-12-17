@@ -82,12 +82,12 @@ try {
 
   check('Lost report form requires a private ownership clue and hides found-item custody',
     await mobile.locator('#ownership-clue').isVisible() &&
-    await mobile.locator('#ownership-clue').isRequired() &&
+    await mobile.locator('#ownership-clue').evaluate((element) => element.required) &&
     !(await mobile.locator('#custody-field').isVisible()));
   await mobile.locator('#report-type').selectOption('found');
   check('Found report form requires custody details and hides lost-item ownership clues',
     await mobile.locator('#custody-location').isVisible() &&
-    await mobile.locator('#custody-location').isRequired() &&
+    await mobile.locator('#custody-location').evaluate((element) => element.required) &&
     !(await mobile.locator('#ownership-field').isVisible()));
   await mobile.locator('#report-type').selectOption('lost');
 
