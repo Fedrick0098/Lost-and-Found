@@ -1,0 +1,117 @@
+# Requirements and Architecture Traceability Audit
+
+**Repository:** `Fedrick0098/Lost-and-Found`  
+**Branch reviewed:** `feat/project-foundation`  
+**Reference:** `PROJECT(1).docx`
+
+This is an implementation audit, not a claim that the application has passed full production or end-to-end acceptance testing. “Present” means the corresponding implementation was found in the branch source; runtime behavior still needs database-backed and browser verification.
+
+## 1. Architecture currently in the repository
+
+The repository follows a **modular monolith** approach, consistent with the project document.
+
+```text
+Browser (Kiswahili UI, HTML/CSS, JavaScript, local Bootstrap 5.0.2)
+                 |
+                 | same-origin REST-style /api requests
+                 v
+PHP Front Controller (backend/public/index.php)
+                 |
+       +---------+----------+------------------+
+       |         |          |                  |
+     Auth      Reports    Matching          Admin / Case
+       |         |          |               Management
+       |         |          |                  |
+       +---------+----------+------------------+
+                 |
+          Notifications / Groups /
+          Claims / Verification /
+          Attachments / Audit
+                 |
+                 v
+           MySQL (PDO)
+                 |
+       +---------+----------------+
+       |                          |
+Private encrypted clues     Private file storage
+outside public web root     for report attachments
+```
+
+- **Frontend:** HTML, CSS, JavaScript and locally vendored Bootstrap 5.0.2.
+- **Backend:** PHP with PDO and a same-origin REST-style API.
+- **Database:** MySQL with an initial schema and incremental SQL migrations.
+- **Matching:** PHP service module; no separate microservice is needed for the current MVP.
+- **Mobile manifestation:** installable PWA sharing the same backend. The service worker caches the app shell, not authenticated API data.
+- **External communications:** in-app notifications are core. WhatsApp is a manual, Admin-confirmed share flow; no arbitrary WhatsApp group automation is claimed.
+
+## 2. Role model clarification
+
+The source document describes Student/University Member, Lost-and-Found Officer and System Administrator. The agreed implementation direction in this project consolidates the Officer duties into **Admin**, so the application has two active roles:
+
+- **Student:** account, lost/found reports, own cases, group feeds, possible matches, claims and notifications.
+- **Admin:** user approval, report review, match review, confidential clue/custody inspection, claim decisions, handover, internal group management and audit.
+
+The legacy `/api/officer/` route prefix remains in the code for compatibility, but those endpoints are guarded by the `admin` role. It does not represent a separate Officer account or dashboard.
+
+## 3. Requirements traceability
+
+| Requirement from PROJECT(1).docx | Current implementation evidence | Audit status |
+|---|---|---|
+| Secure registration, login, logout and account roles | AuthController, AuthGuard, SessionManager; password hashing, server-side role checks and CSRF | Present in source; runtime integration tests pending |
+| Student account approval and protected Admin provisioning | Admin user-management endpoints and CLI bootstrap | Present in source |
+| Lost and found reporting with validation and reference number | ReportController validates fields, saves reports and generates LF references | Present in source |
+| Secret ownership clue hidden from public views | Separate encrypted private_ownership_clues table and Admin claim review | Present in source; keep testing all response paths |
+| Found-item custody/collection location | Required custody_location on found report; Admin claim review reads it | Present in source |
+| Optional report photographs | Authenticated attachment upload/view, MIME and size checks, private storage | Present; Admin attachment access was corrected in this audit |
+| Automatic opposite-type matching | MatchingService compares central reports, same category, date window, weighted score and non-secret attributes | Present in source |
+| Explainable match ranking and duplicate prevention | Non-sensitive reason list, minimum score, unique lost/found pair | Present in source |
+| Recalculate after report edits | Suggested matches are refreshed when a report is updated; reviewed decisions are preserved | Present in source |
+| Notify Student and Admin about possible matches | MatchingService creates Student and active Admin notifications | Present in source |
+| Claims, additional information, approval/rejection | ClaimController and OfficerClaimController; claim creation is gated by Admin-confirmed match | Present in source |
+| Actual handover before closing a case | Handover endpoint writes handover record and updates both reports | Present in source; database-backed workflow tests pending |
+| Case activity and Admin audit history | case_activity_logs and admin_activity_logs | Present in source |
+| Central university groups managed by Admin | PlatformGroupController, memberships, exclusions and report feeds | Present in source |
+| Matching across groups | MatchingService searches the central reports table without group/course filters | Present in source |
+| WhatsApp announcements | Public-safe share composer and Admin confirmation log | Partial by design; not automatic delivery |
+| In-app notifications | User-scoped notification listing and read endpoints | Present in source |
+| Responsive web UI and mobile application form | Responsive web UI and installable PWA | Present in source; device/browser testing pending |
+| Free-first technology direction | PHP, MySQL, local Bootstrap, in-app notifications and optional integrations | Aligned; zero-cost hosting is not yet verified |
+| Search and filtering | Admin report list and group/report views include filtering paths | Needs focused Student/Admin browser acceptance tests |
+| Reliability, availability and fault tolerance | Database health endpoint; matching errors do not block report creation; external channels are optional | Partial; failure/recovery tests pending |
+
+## 4. Architecture and implementation gaps found
+
+These are the remaining items that must not be described as completed:
+
+1. **University structure is only partially normalized.** The schema has a `courses` table with a text `faculty` field, but it does not yet model campuses, faculties and programmes as separate related entities. Internal groups currently target a course or the university.
+2. **Matching configuration is hard-coded.** Candidate window, candidate limit, minimum score and scoring weights are constants in MatchingService. The document asks for a configurable scoring mechanism; configuration through a safe settings layer is still needed.
+3. **Rate limiting is not yet implemented.** The security section explicitly requires rate limiting for sensitive operations such as authentication and claim/report actions.
+4. **No database-backed integration suite yet.** Current CI validates PHP syntax, Matching Engine unit tests, WhatsApp privacy tests, static claim/security contracts, JavaScript syntax and the local Bootstrap version. It does not prove complete MySQL workflow transitions.
+5. **No full browser end-to-end suite yet.** The CI does not currently prove every visible button, mobile navigation, file upload, theme switching or Student/Admin journeys in a real browser.
+6. **Backup and restore are not automated or tested.** Private attachment storage and encryption-key backup requirements are documented, but a repeatable backup/restore workflow still needs implementation and verification.
+7. **SMS is not integrated.** In-app notifications are implemented; SMS remains optional and requires a legitimate provider/API with confirmed cost and access.
+8. **WhatsApp delivery is not automatic.** The current safe workflow prepares a message and opens WhatsApp for manual group selection. The share log records Admin confirmation, not provider delivery.
+9. **PWA is not a native Android application.** It caches the application shell only. API-backed actions need network connectivity; native APK development is deliberately deferred until the web MVP is stable.
+10. **Zero-cost live deployment is not yet verified.** The repository has local run instructions and a static preview workflow, but this audit does not establish a live PHP + MySQL production deployment.
+
+## 5. Corrections made during this audit
+
+- Fixed the attachment authorization check so an authenticated Admin can view another user's report image during verification. The previous condition checked the retired `officer` role, even though AuthGuard now resolves the operational role as `admin`.
+- Added a security-contract assertion to prevent that legacy-role regression.
+- Updated README role, matching-window, candidate-limit, claim-gating and PWA descriptions to reflect the current source.
+- Kept the existing modular structure, database model and route compatibility; no modules were deleted or rewritten.
+
+## 6. Recommended next implementation order
+
+1. Finish a route-by-route authorization and privacy audit, including all report, attachment, match, claim, notification and group endpoints.
+2. Add MySQL integration tests for registration, report creation, matching, claim decisions, more-information responses and handover transactions.
+3. Add browser end-to-end tests for Student and Admin flows, including mobile viewport and every visible action.
+4. Implement rate limiting for authentication and sensitive state-changing endpoints.
+5. Decide and implement the normalized RUCU hierarchy (faculty, programme, course and campus) without breaking existing course/group data.
+6. Move matching weights and thresholds into validated configuration while retaining safe defaults.
+7. Add and test backup/restore procedures for MySQL, attachments and the ownership-encryption key.
+8. Verify a free-tier live deployment only after the full workflow and its operational constraints are tested.
+
+## 7. Scope guard
+
+Do not add unrelated student-information, attendance, examination, e-commerce, social-networking, blockchain or generic AI modules. Every future change must directly support lost/found reporting, matching, notifications, ownership verification or item recovery.
