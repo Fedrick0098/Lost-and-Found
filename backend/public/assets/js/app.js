@@ -12,7 +12,7 @@
     claim_pending: 'Claim inakaguliwa', verification_required: 'Uhakiki unahitajika',
     approved_for_handover: 'Imekubaliwa kukabidhiwa', returned: 'Imekabidhiwa',
     rejected: 'Imekataliwa', archived: 'Imehifadhiwa',
-    suggested: 'Pendekezo jipya', officer_review: 'Inasubiri Officer',
+    suggested: 'Pendekezo jipya', officer_review: 'Inasubiri Msimamizi',
     dismissed: 'Imekataliwa', claim_opened: 'Claim imefunguliwa', confirmed: 'Imethibitishwa',
     pending: 'Inasubiri', more_information_required: 'Taarifa zaidi zinahitajika',
     approved: 'Imeidhinishwa', active: 'Hai', suspended: 'Imesimamishwa'
