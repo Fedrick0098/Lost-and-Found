@@ -10,7 +10,7 @@ final class JsonResponse
      *
      * @param array<string, mixed> $data
      */
-    public static function send(array $data, int $statusCode = 200): never
+    public static function send(array $data, int $statusCode = 200): void
     {
         http_response_code($statusCode);
         header('Content-Type: application/json; charset=utf-8');
