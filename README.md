@@ -74,3 +74,22 @@ Send the returned token in the \`X-CSRF-Token\` header for registration, login, 
 The session cookie is HttpOnly and SameSite=Lax. HTTPS is detected directly; when TLS terminates at a trusted reverse proxy, set \`APP_FORCE_SECURE_COOKIES=true\` in the application environment. Do not enable cross-origin credential access without a deliberate CORS and CSRF review.
 
 Account approval and officer/admin account provisioning are separate privileged workflows and are not exposed by public registration.
+
+## Administrator setup
+
+The first administrator must be created from the command line after importing the database schema and configuring `backend/config/local.php`. There is no public endpoint for creating an administrator.
+
+Set these environment variables only in the local terminal session:
+
+- `ADMIN_BOOTSTRAP_NAME`
+- `ADMIN_BOOTSTRAP_EMAIL`
+- `ADMIN_BOOTSTRAP_PASSWORD` (12-72 bytes)
+
+Then run `php backend/bin/create-admin.php`. The script refuses to run if any administrator account already exists. Clear the variables from the terminal session immediately after use. Do not place credentials in source files, commit them, or pass the password as a command-line argument.
+
+Administrator API routes:
+
+- `GET /api/admin/users/pending` — lists accounts awaiting approval.
+- `PATCH /api/admin/users/{id}/status` — accepts JSON `{"account_status":"active"}` or `{"account_status":"suspended"}`.
+
+Both routes require an authenticated active administrator. The PATCH request also requires the session CSRF token in `X-CSRF-Token`. Account status changes and their audit records are written in one database transaction. The final active administrator cannot be suspended through this endpoint.
