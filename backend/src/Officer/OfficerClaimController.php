@@ -131,7 +131,7 @@ final class OfficerClaimController
 
             $statement = $pdo->prepare(
                 'SELECT c.id, c.match_id, c.claimant_user_id, c.status,
-                        m.lost_report_id
+                        m.lost_report_id, m.found_report_id
                  FROM claims c
                  INNER JOIN matches m ON m.id = c.match_id
                  WHERE c.id = :claim_id
@@ -172,16 +172,11 @@ final class OfficerClaimController
                 )->execute(['match_id' => $claim['match_id']]);
                 $pdo->prepare(
                     "UPDATE reports SET status = 'under_review'
-                     WHERE id IN (
-                         SELECT report_id FROM (
-                             SELECT lost_report_id AS report_id FROM matches WHERE id = :lost_match_id
-                             UNION
-                             SELECT found_report_id AS report_id FROM matches WHERE id = :found_match_id
-                         ) AS matched_reports
-                     ) AND status = 'claim_pending'"
+                     WHERE id IN (:lost_report_id, :found_report_id)
+                       AND status = 'claim_pending'"
                 )->execute([
-                    'lost_match_id' => $claim['match_id'],
-                    'found_match_id' => $claim['match_id'],
+                    'lost_report_id' => $claim['lost_report_id'],
+                    'found_report_id' => $claim['found_report_id'],
                 ]);
             }
 
