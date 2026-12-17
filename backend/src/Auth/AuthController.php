@@ -1,0 +1,215 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Auth;
+
+use App\Http\JsonResponse;
+use App\Security\SessionManager;
+use PDO;
+use PDOException;
+use Throwable;
+
+final class AuthController
+{
+    public static function csrf(): void
+    {
+        JsonResponse::send([
+            'success' => true,
+            'data' => ['csrf_token' => SessionManager::csrfToken()],
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    public static function register(PDO $pdo, array $input): void
+    {
+        $fullName = trim((string) ($input['full_name'] ?? ''));
+        $email = strtolower(trim((string) ($input['email'] ?? '')));
+        $password = $input['password'] ?? '';
+        $phone = trim((string) ($input['phone'] ?? ''));
+
+        if (mb_strlen($fullName) < 2 || mb_strlen($fullName) > 150) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Jina kamili linapaswa kuwa na herufi 2 hadi 150.',
+            ], 422);
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Tafadhali tumia barua pepe sahihi.',
+            ], 422);
+        }
+
+        if (!is_string($password) || strlen($password) < 8 || strlen($password) > 72) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Nenosiri linapaswa kuwa na angalau herufi 8 na lisizidi bytes 72.',
+            ], 422);
+        }
+
+        if (strlen($phone) > 30) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Namba ya simu imezidi urefu unaoruhusiwa.',
+            ], 422);
+        }
+
+        $roleStatement = $pdo->prepare("SELECT id FROM roles WHERE name = :role LIMIT 1");
+        $roleStatement->execute(['role' => 'student']);
+        $roleId = $roleStatement->fetchColumn();
+
+        if ($roleId === false) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Usajili haupatikani kwa sasa.',
+            ], 503);
+        }
+
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+
+        try {
+            $statement = $pdo->prepare(
+                'INSERT INTO users (role_id, full_name, email, phone, password_hash)
+                 VALUES (:role_id, :full_name, :email, :phone, :password_hash)'
+            );
+
+            $statement->execute([
+                'role_id' => $roleId,
+                'full_name' => $fullName,
+                'email' => $email,
+                'phone' => $phone !== '' ? $phone : null,
+                'password_hash' => $passwordHash,
+            ]);
+        } catch (PDOException $exception) {
+            if ($exception->getCode() === '23000') {
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Barua pepe hii tayari imesajiliwa.',
+                ], 409);
+            }
+
+            error_log('Registration failed: ' . $exception->getMessage());
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Usajili haujakamilika. Tafadhali jaribu tena.',
+            ], 500);
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Usajili umepokelewa. Akaunti yako inasubiri kuidhinishwa.',
+            'data' => [
+                'user_id' => (int) $pdo->lastInsertId(),
+                'account_status' => 'pending',
+            ],
+        ], 201);
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    public static function login(PDO $pdo, array $input): void
+    {
+        $email = strtolower(trim((string) ($input['email'] ?? '')));
+        $password = $input['password'] ?? '';
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !is_string($password) || $password === '') {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Barua pepe au nenosiri si sahihi.',
+            ], 401);
+        }
+
+        $statement = $pdo->prepare(
+            'SELECT u.id, u.full_name, u.email, u.password_hash, u.account_status, r.name AS role
+             FROM users u
+             INNER JOIN roles r ON r.id = u.role_id
+             WHERE u.email = :email
+             LIMIT 1'
+        );
+        $statement->execute(['email' => $email]);
+        $user = $statement->fetch();
+
+        if (!$user || !password_verify($password, $user['password_hash'])) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Barua pepe au nenosiri si sahihi.',
+            ], 401);
+        }
+
+        if ($user['account_status'] !== 'active') {
+            $message = $user['account_status'] === 'pending'
+                ? 'Akaunti yako inasubiri kuidhinishwa na msimamizi.'
+                : 'Akaunti yako imesimamishwa. Wasiliana na msimamizi.';
+
+            JsonResponse::send([
+                'success' => false,
+                'message' => $message,
+            ], 403);
+        }
+
+        SessionManager::regenerate();
+        $_SESSION['user_id'] = (int) $user['id'];
+
+        unset($user['password_hash'], $user['account_status']);
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Umeingia kwenye akaunti.',
+            'data' => [
+                'user' => $user,
+                'csrf_token' => SessionManager::csrfToken(),
+            ],
+        ]);
+    }
+
+    public static function me(PDO $pdo): void
+    {
+        $userId = $_SESSION['user_id'] ?? null;
+
+        if (!is_int($userId) || $userId < 1) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Hujaingia kwenye akaunti.',
+            ], 401);
+        }
+
+        $statement = $pdo->prepare(
+            'SELECT u.id, u.full_name, u.email, u.phone, u.account_status, r.name AS role
+             FROM users u
+             INNER JOIN roles r ON r.id = u.role_id
+             WHERE u.id = :id
+             LIMIT 1'
+        );
+        $statement->execute(['id' => $userId]);
+        $user = $statement->fetch();
+
+        if (!$user || $user['account_status'] !== 'active') {
+            SessionManager::clearAuthentication();
+
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Akaunti haipatikani au haijaidhinishwa.',
+            ], 401);
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'data' => ['user' => $user],
+        ]);
+    }
+
+    public static function logout(): void
+    {
+        SessionManager::clearAuthentication();
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Umetoka kwenye akaunti.',
+            'data' => ['csrf_token' => SessionManager::csrfToken()],
+        ]);
+    }
+}
