@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace App\\Communications;
+namespace App\Communications;
 
 final class WhatsAppShareMessage
 {
@@ -30,7 +30,7 @@ final class WhatsAppShareMessage
             'Tafadhali fungua mfumo wa RUCU Lost & Found au wasiliana na Ofisi ya Lost & Found kwa uthibitisho.',
         ];
 
-        return implode("\\n", $lines);
+        return implode("\n", $lines);
     }
 
     public static function shareUrl(string $message): string
