@@ -13,9 +13,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/../src/Matching/MatchingService.php';
 
 use App\Matching\MatchingService;
-use PDO;
-use RuntimeException;
-use Throwable;
 
 function integrationExpect(bool $condition, string $message): void
 {
@@ -43,6 +40,9 @@ $schema = file_get_contents(__DIR__ . '/../../database/schema.sql');
 if (!is_string($schema)) {
     throw new RuntimeException('Unable to read database/schema.sql.');
 }
+// The canonical schema contains SQL line comments; strip them before splitting
+// statements so a leading comment is never sent as part of the first command.
+$schema = preg_replace('/^\\s*--.*$/m', '', $schema) ?? $schema;
 foreach (explode(';', $schema) as $statement) {
     $statement = trim($statement);
     if ($statement !== '') {
