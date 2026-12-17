@@ -356,7 +356,7 @@
   function setTheme(theme) {
     if (!['light', 'dark', 'campus'].includes(theme)) return;
     document.body.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#15121d' : theme === 'campus' ? '#f0f8f9' : '#f7f5fc');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#17131b' : theme === 'campus' ? '#edf4f1' : '#f6f3f8');
     localStorage.setItem('rucu-theme', theme);
     document.querySelectorAll('[data-theme-choice]').forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
