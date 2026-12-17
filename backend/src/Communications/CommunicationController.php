@@ -17,11 +17,14 @@ final class CommunicationController
     public static function whatsappReports(PDO $pdo): void
     {
         $statement = $pdo->query(
-            "SELECT reference_code, report_type, item_name, description,
-                    location, incident_date, created_at
-             FROM reports
-             WHERE status <> 'archived'
-             ORDER BY created_at DESC, id DESC
+            "SELECT r.id, r.reference_code, r.report_type, r.item_name, r.description,
+                    r.location, r.incident_date, r.created_at,
+                    (SELECT COUNT(*) FROM whatsapp_share_logs w WHERE w.report_id = r.id) AS share_count,
+                    (SELECT GROUP_CONCAT(DISTINCT w.destination_group ORDER BY w.shared_at DESC SEPARATOR ', ')
+                     FROM whatsapp_share_logs w WHERE w.report_id = r.id) AS shared_groups
+             FROM reports r
+             WHERE r.status <> 'archived'
+             ORDER BY r.created_at DESC, r.id DESC
              LIMIT 50"
         );
 
@@ -29,7 +32,10 @@ final class CommunicationController
         foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $report) {
             $message = WhatsAppShareMessage::build($report);
             $reports[] = [
+                'id' => (int) $report['id'],
                 'reference_code' => $report['reference_code'],
+                'share_count' => (int) $report['share_count'],
+                'shared_groups' => $report['shared_groups'] ?? '',
                 'report_type' => $report['report_type'],
                 'item_name' => $report['item_name'],
                 'location' => $report['location'],
@@ -44,6 +50,57 @@ final class CommunicationController
             'success' => true,
             'data' => ['reports' => $reports],
         ]);
+    }
+
+
+    /**
+     * Record an Admin-confirmed manual WhatsApp share to a named group.
+     *
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $admin
+     */
+    public static function recordWhatsAppShare(PDO $pdo, array $input, array $admin): void
+    {
+        $reportId = filter_var($input['report_id'] ?? null, FILTER_VALIDATE_INT);
+        $groupName = $input['group_name'] ?? null;
+
+        if ($reportId === false || $reportId === null || $reportId < 1
+            || !is_string($groupName)) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Chagua ripoti na taja jina la group.',
+            ], 422);
+        }
+
+        $groupName = trim($groupName);
+        if (mb_strlen($groupName) < 2 || mb_strlen($groupName) > 120) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Jina la group lazima liwe na herufi 2 hadi 120.',
+            ], 422);
+        }
+
+        $report = $pdo->prepare('SELECT id FROM reports WHERE id = :id AND status <> \'archived\' LIMIT 1');
+        $report->execute(['id' => $reportId]);
+        if ($report->fetchColumn() === false) {
+            JsonResponse::send(['success' => false, 'message' => 'Ripoti haipatikani.'], 404);
+        }
+
+        $insert = $pdo->prepare(
+            'INSERT INTO whatsapp_share_logs (report_id, admin_user_id, destination_group)
+             VALUES (:report_id, :admin_id, :destination_group)'
+        );
+        $insert->execute([
+            'report_id' => $reportId,
+            'admin_id' => $admin['id'],
+            'destination_group' => $groupName,
+        ]);
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Rekodi ya usambazaji imehifadhiwa.',
+            'data' => ['share_id' => (int) $pdo->lastInsertId()],
+        ], 201);
     }
 
     public static function courses(PDO $pdo): void
