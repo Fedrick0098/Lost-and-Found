@@ -20,6 +20,192 @@
   const statusClass = (value) => ['returned', 'approved', 'active', 'confirmed'].includes(value)
     ? 'good' : ['rejected', 'dismissed', 'suspended'].includes(value) ? 'bad' : 'wait';
 
+  // Bilingual interface: Kiswahili is the default; language choice persists locally.
+  const swahiliToEnglish = {
+    'Mwanafunzi / Mwanachuo':'Student', 'Msimamizi wa Mfumo':'System Administrator',
+    'Imepokelewa':'Submitted', 'Inakaguliwa':'Under review', 'Ina match':'Possible match',
+    'Claim inakaguliwa':'Claim under review', 'Uhakiki unahitajika':'Verification required',
+    'Imekubaliwa kukabidhiwa':'Approved for handover', 'Imekabidhiwa':'Handed over',
+    'Imekataliwa':'Rejected', 'Imehifadhiwa':'Archived', 'Pendekezo jipya':'New suggestion',
+    'Inasubiri Msimamizi':'Awaiting administrator', 'Claim imefunguliwa':'Claim opened',
+    'Imethibitishwa':'Confirmed', 'Inasubiri':'Pending', 'Taarifa zaidi zinahitajika':'More information required',
+    'Imeidhinishwa':'Approved', 'Hai':'Active', 'Imesimamishwa':'Suspended',
+    'Imeshindikana kupata CSRF token.':'Could not obtain the CSRF token.',
+    'Imeshindikana kuwasiliana na server. Hakikisha API imewashwa.':'Could not contact the server. Make sure the API is running.',
+    'Server imerudisha majibu yasiyo sahihi.':'The server returned an invalid response.',
+    'Ombi halikukamilika.':'The request could not be completed.',
+    'Server imerudisha majibu yasiyo sahihi wakati wa kupakia picha.':'The server returned an invalid response while uploading the image.',
+    'Picha haikupakiwa.':'The image could not be uploaded.',
+    'Chuja aina ya ripoti':'Filter by report type', 'Tafuta kwa jina, reference, maelezo au eneo...':'Search by name, reference, description or location...',
+    'Chuja taarifa':'Filter reports', 'Hali zote':'All statuses',
+    'Hakuna taarifa inayolingana na utafutaji wako.':'No reports match your search.',
+    'Inapakia taarifa...':'Loading information...', 'Haijulikani':'Unknown',
+    'Badili theme':'Change theme', 'Mwangaza':'Light', 'Usiku':'Dark',
+    'Huduma rasmi ya RUCU':'Official RUCU service', 'Kitu kimepotea?':'Lost something?',
+    'Tukitafute pamoja.':'Let us find it together.',
+    'Sehemu moja ya kuripoti vitu vilivyopotea au kupatikana chuoni, kufuatilia taarifa na kurejesha mali kwa njia salama na yenye uwazi.':'One place to report items lost or found on campus, track reports and safely recover property.',
+    'Ingia':'Log in', 'Fungua akaunti':'Create account', 'Jisajili':'Register',
+    'Anza kutumia mfumo':'Get started', 'Ingia kwenye akaunti':'Log in to your account',
+    'Kwa wanachuo na watumishi wa RUCU.':'For RUCU students and staff.',
+    'Poteza. Ripoti. Linganisha. Rejesha.':'Lose it. Report it. Match it. Return it.',
+    'Jinsi inavyofanya kazi':'How it works',
+    'Kurudisha kilichopotea, hatua kwa hatua.':'Recovering lost property, step by step.',
+    'Mfumo unaunganisha ripoti, mapendekezo ya vitu vinavyofanana na uhakiki wa Msimamizi katika sehemu moja.':'The platform brings reports, possible matches and administrator verification together in one place.',
+    'Toa taarifa':'Submit a report',
+    'Ripoti kitu ulichopoteza au ulichokipata kwa maelezo yanayosaidia kukitambua.':'Report an item you lost or found with details that help identify it.',
+    'Pata ulinganifu':'Find matches',
+    'Angalia mapendekezo ya vitu vinavyoweza kufanana na taarifa yako.':'Review items that may match your report.',
+    'Hakiki na rejesha':'Verify and return',
+    'Msimamizi huthibitisha umiliki kabla ya kitu kukabidhiwa kwa mhusika.':'An administrator verifies ownership before an item is handed over.',
+    'Picha ya mfano wa mazingira ya chuo kikuu':'Sample university campus image',
+    'Kitu kimepotea? Tusaidie kukipata.':'Lost something? Let us help you find it.',
+    'Mfumo mmoja wa RUCU wa kuripoti vitu vilivyopotea au kupatikana, kufuatilia taarifa na kuthibitisha umiliki kwa usalama.':'RUCU platform for reporting lost or found items, tracking reports and securely verifying ownership.',
+    'Ripoti na fuatilia kwa reference number.':'Report and track using a reference number.',
+    'Pata taarifa za vitu vinavyoweza kufanana.':'Receive possible item-match updates.',
+    'Uhakiki wa umiliki unasimamiwa na msimamizi.':'Ownership verification is handled by an administrator.',
+    'Karibu kwenye mfumo':'Welcome to the platform',
+    'Ingia au fungua akaunti ya mwanachuo.':'Log in or create a student account.',
+    'Jina kamili':'Full name', 'Namba ya simu (hiari)':'Phone number (optional)',
+    'Chagua course (hiari kwa sasa)':'Choose a course (optional for now)',
+    'Chagua course (hiari)':'Choose a course (optional)',
+    'Matangazo ya course yako yataonekana hapa baada ya kuchagua course.':'Announcements for your course will appear here after you select a course.',
+    'Barua pepe':'Email address', 'Nenosiri':'Password', 'Tuma usajili':'Submit registration',
+    'Akaunti mpya itasubiri kuidhinishwa na msimamizi.':'New accounts must be approved by an administrator.',
+    'Akaunti zilizosajiliwa zinahitaji kuidhinishwa kabla ya kuingia.':'Registered accounts must be approved before logging in.',
+    'Menyu':'Menu', 'Toka':'Log out', 'Menyu kuu':'Main menu',
+    'Taarifa za siri za umiliki hazionekani kwa watumiaji wa kawaida. Msimamizi ndiye anayezihakiki.':'Confidential ownership clues are hidden from regular users. Only an administrator can review them.',
+    'Mfumo wa vitu vilivyopotea na kupatikana':'Lost and Found Management System',
+    'Mfumo wa usimamizi wa vitu':'Item management system',
+    'Muhtasari':'Overview', 'Ripoti zote':'All reports', 'Ulinganishaji':'Matching',
+    'Uhakiki wa madai':'Claim verification', 'Akaunti zinazosubiri':'Pending accounts',
+    'Groups za mfumo':'Platform groups', 'Mipangilio ya matching':'Matching settings',
+    'Usambazaji WhatsApp':'WhatsApp sharing', 'Matangazo':'Announcements',
+    'Historia ya usimamizi':'Administration history', 'Taarifa':'Notifications',
+    'Ripoti zangu':'My reports', 'Ripoti kitu':'Report an item',
+    'Possible matches':'Possible matches', 'Groups za chuo':'Campus groups',
+    'Claims zangu':'My claims', 'Habari, ':'Hello, ',
+    'Huu ni muhtasari wa taarifa zako za Lost & Found.':'Here is an overview of your Lost & Found activity.',
+    'Ripoti zako':'Your reports', 'Claims zako':'Your claims',
+    'Hazijasomwa':'Unread', 'Ripoti za hivi karibuni':'Recent reports',
+    'Taarifa ulizowasilisha':'Reports you submitted', 'Ona zote':'View all',
+    'Bado huna ripoti':'You have no reports yet',
+    'Ukiripoti kitu kilichopotea au kupatikana, kitaonekana hapa.':'Items you report as lost or found will appear here.',
+    'Fuatilia na tafuta taarifa ulizowasilisha.':'Track and search the reports you submitted.',
+    'Hakuna ripoti bado':'No reports yet',
+    'Anza kwa kutuma taarifa ya kitu kilichopotea au kupatikana.':'Start by reporting an item you lost or found.',
+    'Tengeneza ripoti':'Create a report',
+    'Vitu vinavyoweza kufanana':'Possible matching items',
+    'Mapendekezo ya vitu vilivyopatikana yanayoweza kuhusiana na ripoti zako.':'Found items that may be related to your reports.',
+    'Alama ya kufanana ni pendekezo tu, si uthibitisho wa umiliki. Msimamizi atahakiki claim yako.':'A match score is only a suggestion, not proof of ownership. An administrator will review your claim.',
+    'Hakuna match kwa sasa':'No matches yet',
+    'Mfumo utakuonyesha mapendekezo pale taarifa zinazofanana zitakapopatikana.':'Possible matches will appear here when similar reports are found.',
+    'Fuatilia maombi yako ya kuthibitisha umiliki.':'Track your ownership claims.',
+    'Bado huna claim':'You have no claims yet',
+    'Ukiwa na possible match, unaweza kuwasilisha claim kwa msimamizi.':'When you find a possible match, you can submit a claim to the administrator.',
+    'Imeshindikana kupakia':'Unable to load',
+    'Jaribu tena':'Try again', 'Ona taarifa':'View details',
+    'Taarifa ya kitu kilichoripotiwa':'Reported item image',
+    'Kimepotea':'Lost', 'Kimepatikana':'Found',
+    'Chuo kizima':'Entire university', 'Fungua':'Open', 'Wanachama':'Members',
+    'taarifa':'reports', 'wanachama':'members',
+    'Hakuna mwanafunzi mwingine anayepatikana kwa group hili.':'No other students are available for this group.',
+    'Hakuna wanachama':'No members', 'Ongeza mwanafunzi kupitia sehemu iliyo juu.':'Add a student using the section above.',
+    'Taarifa za lost and found zinazosambazwa kwenye makundi yako.':'Lost and found reports shared in your groups.',
+    'Rudi kwenye groups':'Back to groups',
+    'Taarifa hizi ni za kuonekana kwa wanachama. Siri za umiliki na maelezo ya ndani ya uhakiki hayajumuishwi.':'These details are visible to group members. Ownership clues and internal verification notes are excluded.',
+    'Ripoti mpya zikishawasilishwa zitaonekana hapa.':'New reports will appear here when submitted.',
+    'Haya ni makundi ya ndani ya mfumo, si WhatsApp groups.':'These are internal platform groups, not WhatsApp groups.',
+    'Tengeneza group jipya':'Create a new group', 'Jina la group':'Group name',
+    'Walengwa':'Audience', 'Maelezo (hiari)':'Description (optional)',
+    'Tengeneza group':'Create group', 'Groups zilizopo':'Existing groups',
+    'Futa group':'Delete group', 'Hakuna taarifa bado':'No information yet',
+    'Andika jina la group.':'Enter a group name.', 'Chagua mwanafunzi kwanza.':'Select a student first.',
+    'Mwanafunzi ameongezwa kwenye group.':'Student added to the group.',
+    'Mwanafunzi ameondolewa kwenye group.':'Student removed from the group.',
+    'Group la mfumo limeundwa.':'Platform group created.',
+    'Group limefutwa.':'Group deleted.', 'Una uhakika':'Are you sure?',
+    'Ujumbe umenakiliwa. Unaweza kuupaste WhatsApp.':'Message copied. You can paste it into WhatsApp.',
+    'Shiriki WhatsApp':'Share on WhatsApp', 'Developed by Dream in Binary':'Developed by Dream in Binary',
+    'Badili lugha':'Change language', 'Chagua lugha':'Choose language',
+    'Kiingereza':'English', 'Kiswahili':'Swahili',
+    'Aina ya akaunti haitambuliki.':'Account type is not recognized.',
+    'Umetoka kwenye akaunti.':'You have logged out.',
+    'Unataka kuwasilisha claim kwa match hii? Msimamizi atahakikisha umiliki wako.':'Do you want to submit a claim for this match? An administrator will verify your ownership.',
+    'Claim imetumwa kwa msimamizi.':'Claim submitted to the administrator.',
+    'Jibu lako limetumwa kwa Msimamizi.':'Your response has been sent to the administrator.',
+    'Ujumbe wa ripoti uko tayari. ':'Your report message is ready. ',
+    'Picha zimechaguliwa.':'images selected.',
+    'Umechagua picha zaidi ya 3. Tafadhali chagua zisizozidi 3.':'You selected more than 3 images. Please select no more than 3.',
+    'Picha hazipatikani kwa sasa.':'Images are not available right now.',
+    'Taarifa za hivi karibuni':'Recent updates',
+    'Tafuta taarifa':'Search reports', 'Hali':'Status', 'Aina':'Type',
+    'Reference number':'Reference number', 'Eneo':'Location', 'Maelezo':'Description',
+    'Tarehe':'Date', 'Muda':'Time', 'Rangi':'Colour', 'Chapa / Model':'Brand / Model',
+    'Sifa za kipekee':'Distinctive features', 'Mahali pa kuhifadhi':'Custody location',
+    'Hifadhi mipangilio':'Save settings',
+    'Tengeneza na simamia communication groups za ndani ya RUCU Lost & Found.':'Create and manage internal RUCU Lost & Found communication groups.',
+    'Wanachuo wa BCS':'BCS students', 'Mfano: BCS':'Example: BCS',
+    'Msimamizi ataweka groups kulingana na course yako.':'An administrator will assign groups based on your course.'
+  };
+  const englishToSwahili = Object.fromEntries(Object.entries(swahiliToEnglish).map(([sw, en]) => [en, sw]));
+  const translationMaps = {
+    en: Object.entries(swahiliToEnglish).sort((a, b) => b[0].length - a[0].length),
+    sw: Object.entries(englishToSwahili).sort((a, b) => b[0].length - a[0].length)
+  };
+  let currentLanguage = localStorage.getItem('rucu-language') === 'en' ? 'en' : 'sw';
+
+  function translateValue(value) {
+    let result = String(value);
+    for (const [source, target] of translationMaps[currentLanguage]) {
+      if (result.includes(source)) result = result.split(source).join(target);
+    }
+    return result;
+  }
+
+  function translateInterface(root = app) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue || !node.nodeValue.trim()) continue;
+      const translated = translateValue(node.nodeValue);
+      if (translated !== node.nodeValue) node.nodeValue = translated;
+    }
+    const attributes = ['placeholder', 'aria-label', 'title', 'alt'];
+    root.querySelectorAll('*').forEach((element) => {
+      attributes.forEach((attribute) => {
+        if (element.hasAttribute(attribute)) {
+          const original = element.getAttribute(attribute);
+          const translated = translateValue(original);
+          if (translated !== original) element.setAttribute(attribute, translated);
+        }
+      });
+    });
+  }
+
+  function setLanguage(language) {
+    if (!['en', 'sw'].includes(language)) return;
+    currentLanguage = language;
+    localStorage.setItem('rucu-language', language);
+    document.documentElement.lang = language === 'en' ? 'en' : 'sw';
+    document.title = language === 'en' ? 'RUCU Lost & Found' : 'RUCU Lost & Found';
+    document.querySelectorAll('[data-language-choice]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.languageChoice === language));
+    });
+    translateInterface(app);
+    translateInterface(toastRegion);
+  }
+
+  function languageControl() {
+    return '<div class="language-control" role="group" aria-label="Chagua lugha">' +
+      '<span class="language-mark" aria-hidden="true">文A</span>' +
+      [['en','EN'],['sw','KISW']].map(([value, label]) =>
+        '<button type="button" data-action="set-language" data-language-choice="' + value +
+        '" aria-pressed="' + (currentLanguage === value) + '">' + label + '</button>').join('') +
+      '</div>';
+  }
+
+
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, (char) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -191,7 +377,7 @@
       <div class="landing-page">
         <header class="landing-nav">
           <div class="landing-brand"><span class="landing-brand-mark">LF</span><span>RUCU <span class="text-secondary">Lost & Found</span></span></div>
-          <div class="landing-nav-actions">${themeControl()}
+          <div class="landing-nav-actions">${languageControl()}${themeControl()}
             <button class="btn btn-outline-success btn-sm px-3" data-action="landing-auth" data-mode="login">Ingia</button>
             <button class="btn btn-success btn-sm px-3" data-action="landing-auth" data-mode="register">Fungua akaunti</button>
           </div>
@@ -250,7 +436,7 @@
           <footer class="small text-white-50">RUCU University · Lost & Found</footer>
         </aside>
         <main class="auth-main">
-          <div class="auth-theme">${themeControl()}</div>
+          <div class="auth-theme">${languageControl()}${themeControl()}</div>
           <div class="auth-card">
             <div class="mb-4"><div class="text-success fw-bold small mb-2">RUCU LOST & FOUND</div>
               <h2>Karibu kwenye mfumo</h2><p class="text-secondary mb-0">Ingia au fungua akaunti ya mwanachuo.</p>
@@ -302,7 +488,7 @@
     app.innerHTML = `
       <header class="app-topbar"><div class="topbar-inner">
         <div class="brand-lockup"><div class="brand-symbol">LF</div><div><div class="brand-name">RUCU Lost & Found</div><div class="brand-subtitle">Mfumo wa vitu vilivyopotea na kupatikana</div></div></div>
-        <div class="topbar-actions">${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div>${state.user.role !== 'student' ? '<div class="text-secondary" style="font-size:.7rem">' + escapeHtml(state.user.role === 'admin' ? 'Msimamizi' : (roleNames[state.user.role] || state.user.role)) + '</div>' : ''}</div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
+        <div class="topbar-actions">${languageControl()}${themeControl()}<div class="user-chip"><div class="user-avatar">${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">${escapeHtml(state.user.full_name)}</div>${state.user.role !== 'student' ? '<div class="text-secondary" style="font-size:.7rem">' + escapeHtml(state.user.role === 'admin' ? 'Msimamizi' : (roleNames[state.user.role] || state.user.role)) + '</div>' : ''}</div></div><button class="btn btn-sm btn-outline-secondary" data-action="toggle-nav" aria-expanded="false" aria-controls="side-nav">Menyu</button><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
       </div></header>
       <div class="app-layout">
         <aside class="sidebar"><div class="sidebar-label">Menyu kuu</div><nav class="side-nav" id="side-nav"></nav>
@@ -1096,6 +1282,7 @@
       if (action === 'auth-mode') { renderAuth(control.dataset.mode); return; }
       if (action === 'landing-auth') { renderAuth(control.dataset.mode); return; }
       if (action === 'set-theme') { setTheme(control.dataset.themeChoice); return; }
+      if (action === 'set-language') { setLanguage(control.dataset.languageChoice); return; }
       if (action === 'navigate') {
         document.querySelector('.sidebar')?.classList.remove('nav-open');
         document.querySelector('[data-action="toggle-nav"]')?.setAttribute('aria-expanded', 'false');
@@ -1341,6 +1528,15 @@
     });
   }
 
+  document.documentElement.lang = currentLanguage === 'en' ? 'en' : 'sw';
+  const languageObserver = new MutationObserver((records) => {
+    records.forEach((record) => {
+      if (record.type === 'characterData') translateInterface(record.target.parentElement);
+      else record.addedNodes.forEach((node) => { if (node.nodeType === Node.ELEMENT_NODE) translateInterface(node); });
+    });
+  });
+  languageObserver.observe(app, { childList: true, subtree: true, characterData: true });
+  languageObserver.observe(toastRegion, { childList: true, subtree: true, characterData: true });
   app.addEventListener('click', handleClick);
   app.addEventListener('submit', handleSubmit);
   app.addEventListener('input', (event) => {
