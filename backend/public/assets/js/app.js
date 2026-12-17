@@ -105,6 +105,7 @@
   function setTheme(theme) {
     if (!['light', 'dark', 'campus'].includes(theme)) return;
     document.body.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#171615' : theme === 'campus' ? '#eff1e9' : '#f5f0e9');
     localStorage.setItem('rucu-theme', theme);
     document.querySelectorAll('[data-theme-choice]').forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
@@ -183,6 +184,7 @@
           <footer class="small text-white-50">RUCU University · Lost & Found</footer>
         </aside>
         <main class="auth-main">
+          <div class="auth-theme">${themeControl()}</div>
           <div class="auth-card">
             <div class="mb-4"><div class="text-success fw-bold small mb-2">RUCU LOST & FOUND</div>
               <h2>Karibu kwenye mfumo</h2><p class="text-secondary mb-0">Ingia au fungua akaunti ya mwanachuo.</p>
@@ -616,7 +618,7 @@
       if (action === 'logout') {
         await api('/api/auth/logout', { method: 'POST', body: {} });
         state.user = null; state.csrf = null; state.cache = {};
-        renderAuth('login'); toast('Umetoka kwenye akaunti.'); return;
+        renderLanding(); toast('Umetoka kwenye akaunti.'); return;
       }
       if (action === 'open-claim') {
         if (!window.confirm('Unataka kuwasilisha claim kwa match hii? Officer atahakikisha umiliki wako.')) return;
