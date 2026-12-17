@@ -14,6 +14,7 @@ require_once __DIR__ . '/../src/Matching/MatchingSettings.php';
 require_once __DIR__ . '/../src/Matching/MatchingService.php';
 require_once __DIR__ . '/../src/Security/RateLimiter.php';
 
+use App\Matching\MatchingSettings;
 use App\Matching\MatchingService;
 use App\Security\RateLimiter;
 
