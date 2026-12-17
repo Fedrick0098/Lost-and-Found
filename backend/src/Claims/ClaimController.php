@@ -121,7 +121,7 @@ final class ClaimController
                         (user_id, event_type, title, message, related_report_id, related_claim_id)
                      VALUES
                         (:user_id, 'claim_submitted', 'Claim inafanyiwa uhakiki',
-                         'Mtu amewasilisha claim kuhusu kitu ulichoripoti kuwa umekipata. Officer anahakiki taarifa.',
+                         'Mtu amewasilisha claim kuhusu kitu ulichoripoti kuwa umekipata. Msimamizi anahakiki taarifa.',
                          :report_id, :claim_id)"
                 );
                 $notifyFinder->execute([
@@ -187,7 +187,7 @@ final class ClaimController
                 $pdo->rollBack();
                 JsonResponse::send([
                     'success' => false,
-                    'message' => 'Jibu linaweza kutumwa pale Officer anapoomba taarifa zaidi.',
+                    'message' => 'Jibu linaweza kutumwa pale Msimamizi anapoomba taarifa zaidi.',
                 ], 409);
             }
 
@@ -239,7 +239,7 @@ final class ClaimController
 
         JsonResponse::send([
             'success' => true,
-            'message' => 'Taarifa za ziada zimetumwa kwa Officer.',
+            'message' => 'Taarifa za ziada zimetumwa kwa Msimamizi.',
             'data' => ['claim_id' => $claimId, 'status' => 'pending'],
         ]);
     }
