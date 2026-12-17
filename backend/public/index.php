@@ -18,7 +18,7 @@ require_once __DIR__ . '/../src/Security/AuthGuard.php';
 require_once __DIR__ . '/../src/Admin/AdminController.php';
 require_once __DIR__ . '/../src/Security/SecretEncryption.php';
 require_once __DIR__ . '/../src/Reports/ReportController.php';
-require_once __DIR__ . '/../src/Officer/OfficerController.php';\nrequire_once __DIR__ . '/../src/Officer/OfficerController.php';
+require_once __DIR__ . '/../src/Officer/OfficerController.php';
 
 header('X-Content-Type-Options: nosniff');
 
