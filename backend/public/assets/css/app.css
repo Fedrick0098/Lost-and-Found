@@ -338,3 +338,40 @@ body[data-theme="dark"] .auth-aside .text-white-50 { color: #cbbab1 !important; 
   border-radius: .8rem;
   background: var(--canvas);
 }
+
+
+/* Search and filtering controls for report lists */
+.filter-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 190px) minmax(150px, 190px);
+  gap: .65rem;
+  padding: .85rem;
+}
+.filter-item[hidden] { display: none !important; }
+.filter-no-results { margin-top: .8rem; }
+
+/* Compact collapsible navigation on tablets and phones */
+.topbar-actions [data-action="toggle-nav"] { display: none; }
+@media (max-width: 900px) {
+  .topbar-actions [data-action="toggle-nav"] { display: inline-flex; }
+  .sidebar:not(.nav-open) .side-nav { display: none; }
+  .sidebar.nav-open .side-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: .35rem 0 .65rem;
+  }
+  .sidebar.nav-open .side-nav button { flex: 0 0 auto; white-space: nowrap; }
+}
+@media (max-width: 600px) {
+  .topbar-inner { align-items: center; gap: .45rem; }
+  .brand-name { font-size: .88rem; }
+  .topbar-actions { gap: .35rem; }
+  .topbar-actions .theme-control { display: none; }
+  .topbar-actions .user-chip { padding: .2rem; }
+  .topbar-actions [data-action="toggle-nav"],
+  .topbar-actions [data-action="logout"] { padding: .35rem .5rem; }
+  .filter-toolbar { grid-template-columns: 1fr; }
+  .filter-toolbar .form-control,
+  .filter-toolbar .form-select { min-width: 0; }
+}
