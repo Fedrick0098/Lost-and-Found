@@ -26,7 +26,7 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 3. Copy `backend/config/database.example.php` to `backend/config/local.php` and adjust the database credentials.
 4. The PHP application uses PDO. Ensure the `pdo_mysql` extension is enabled.
 
-The initial database schema is a foundation; application modules and API endpoints will be added incrementally.
+The initial database schema is a foundation; application modules and API endpoints will be added incrementally. For an existing database created before the administrator audit log was added, run `database/migrations/001_create_admin_activity_logs.sql` once instead of importing the full schema again.
 
 ## Running the API locally
 
