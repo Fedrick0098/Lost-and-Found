@@ -705,11 +705,12 @@
       }
       if (action === 'approve-user') {
         const id = control.dataset.user;
-        await api('/api/admin/users/' + encodeURIComponent(id) + '/status', { method: 'PATCH', body: { account_status: 'active' } });
-        if (control.dataset.role === 'officer') {
-          await api('/api/admin/users/' + encodeURIComponent(id) + '/role', { method: 'PATCH', body: { role: 'officer' } });
-        }
-        toast(control.dataset.role === 'officer' ? 'Akaunti imeidhinishwa na kupewa role ya Officer.' : 'Akaunti imeidhinishwa.');
+        const role = control.dataset.role === 'officer' ? 'officer' : 'student';
+        await api('/api/admin/users/' + encodeURIComponent(id) + '/status', {
+          method: 'PATCH',
+          body: { account_status: 'active', role }
+        });
+        toast(role === 'officer' ? 'Akaunti imeidhinishwa na kupewa role ya Officer.' : 'Akaunti imeidhinishwa.');
         loadTab('pending'); return;
       }
     } catch (error) {
