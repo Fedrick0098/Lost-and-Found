@@ -546,3 +546,43 @@ body[data-theme="campus"] .auth-aside { background: radial-gradient(circle at 85
   }
   .topbar-actions .user-chip { margin-left: auto; }
 }
+
+
+/* Refined EN / KISW segmented language selector */
+.language-control {
+  gap: .22rem;
+  padding: .24rem;
+  border: 1px solid color-mix(in srgb, var(--brand) 17%, var(--line));
+  background: color-mix(in srgb, var(--surface) 90%, var(--brand-soft));
+  box-shadow: 0 5px 18px rgba(42, 31, 82, .07);
+}
+.language-mark {
+  width: 29px;
+  height: 29px;
+  margin: 0 .12rem 0 .04rem;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .78rem;
+  letter-spacing: -.08em;
+}
+.language-control button {
+  min-width: 42px;
+  padding: .48rem .78rem;
+  border-radius: 10px;
+  font-size: .7rem;
+  letter-spacing: .07em;
+}
+.language-control button[aria-pressed="true"] {
+  background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+  color: #fff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--brand) 27%, transparent);
+}
+.language-control button:not([aria-pressed="true"]):hover {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+@media (max-width: 600px) {
+  .language-mark { width: 24px; height: 24px; }
+  .language-control button { min-width: 36px; padding: .4rem .58rem; }
+}
