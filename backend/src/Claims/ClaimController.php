@@ -217,7 +217,7 @@ final class ClaimController
                         :report_id, :claim_id
                  FROM users u
                  INNER JOIN roles r ON r.id = u.role_id
-                 WHERE r.name = 'officer' AND u.account_status = 'active'"
+                 WHERE r.name = 'admin' AND u.account_status = 'active'"
             );
             $notify->execute([
                 'report_id' => $claim['lost_report_id'],
