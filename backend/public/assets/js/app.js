@@ -230,7 +230,7 @@
       ['claims', '✓', 'Claims'], ['notifications', '♧', 'Taarifa']
     ];
     if (state.user.role === 'admin') return [
-      ['overview', '⌂', 'Muhtasari'], ['pending', '♙', 'Akaunti zinazosubiri'], ['notifications', '♧', 'Taarifa']
+      ['overview', '⌂', 'Muhtasari'], ['pending', '♙', 'Akaunti zinazosubiri'], ['activity', '▤', 'Historia ya Admin'], ['notifications', '♧', 'Taarifa']
     ];
     return [
       ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zangu'], ['create', '+', 'Ripoti kitu'],
@@ -557,6 +557,31 @@
           '<button class="btn btn-sm btn-success" data-action="approve-user" data-role="student" data-user="' + escapeHtml(user.id) + '">Idhinisha kama student</button>' +
           '<button class="btn btn-sm btn-outline-success" data-action="approve-user" data-role="officer" data-user="' + escapeHtml(user.id) + '">Idhinisha kama Officer</button></div></article>'
         ).join('') : emptyState('♙', 'Hakuna akaunti zinazosubiri', 'Usajili mpya utaonekana hapa.'));
+      return;
+    }
+    if (tab === 'activity') {
+      const data = await api('/api/admin/activity');
+      const actionNames = {
+        account_activated: 'Akaunti imeidhinishwa',
+        account_suspended: 'Akaunti imesimamishwa',
+        user_role_changed: 'Role imebadilishwa'
+      };
+      main.innerHTML = heading('Historia ya usimamizi', 'Rekodi za maamuzi na mabadiliko yaliyofanywa na Admin.') +
+        (data.activities.length ? data.activities.map((item) => {
+          let details = {};
+          try { details = item.details ? JSON.parse(item.details) : {}; } catch (_) {}
+          const summary = [
+            details.previous_status && details.new_status ? details.previous_status + ' → ' + details.new_status : '',
+            details.previous_role && details.new_role ? details.previous_role + ' → ' + details.new_role : '',
+            details.assigned_role ? 'Role iliyotolewa: ' + details.assigned_role : ''
+          ].filter(Boolean).join(' · ');
+          return '<article class="data-card"><div class="data-card-head"><div><h3>' +
+            escapeHtml(actionNames[item.action] || item.action) + '</h3><div class="data-meta">' +
+            'Admin: ' + escapeHtml(item.actor_name) + ' · Akaunti: ' + escapeHtml(item.target_name) +
+            '</div></div><span class="data-meta">' + escapeHtml(dateLabel(item.created_at)) +
+            '</span></div>' + (summary ? '<div class="data-description">' + escapeHtml(summary) + '</div>' : '') +
+            '</article>';
+        }).join('') : emptyState('▤', 'Hakuna historia bado', 'Mabadiliko ya akaunti yataonekana hapa.'));
       return;
     }
     if (tab === 'notifications') { await renderNotifications(); return; }
