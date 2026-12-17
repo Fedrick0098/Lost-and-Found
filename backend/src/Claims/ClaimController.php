@@ -132,6 +132,99 @@ final class ClaimController
         ], 201);
     }
 
+    public static function respond(PDO $pdo, int $claimId, int $userId, array $input): void
+    {
+        $response = $input['message'] ?? null;
+
+        if (!is_string($response) || mb_strlen(trim($response)) < 5 || mb_strlen($response) > 2000) {
+            self::error('Jibu lazima liwe na herufi 5 hadi 2,000.');
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            $statement = $pdo->prepare(
+                'SELECT c.id, c.match_id, c.claimant_user_id, c.status,
+                        m.lost_report_id
+                 FROM claims c
+                 INNER JOIN matches m ON m.id = c.match_id
+                 WHERE c.id = :claim_id
+                 FOR UPDATE'
+            );
+            $statement->execute(['claim_id' => $claimId]);
+            $claim = $statement->fetch();
+
+            if (!$claim) {
+                $pdo->rollBack();
+                JsonResponse::send(['success' => false, 'message' => 'Claim haijapatikana.'], 404);
+            }
+
+            if ((int) $claim['claimant_user_id'] !== $userId) {
+                $pdo->rollBack();
+                JsonResponse::send(['success' => false, 'message' => 'Huna ruhusa ya kujibu claim hii.'], 403);
+            }
+
+            if ($claim['status'] !== 'more_information_required') {
+                $pdo->rollBack();
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Jibu linaweza kutumwa pale Officer anapoomba taarifa zaidi.',
+                ], 409);
+            }
+
+            $update = $pdo->prepare(
+                "UPDATE claims SET message = :message, status = 'pending' WHERE id = :claim_id"
+            );
+            $update->execute([
+                'message' => trim($response),
+                'claim_id' => $claimId,
+            ]);
+
+            $log = $pdo->prepare(
+                'INSERT INTO case_activity_logs (report_id, actor_user_id, action, details)
+                 VALUES (:report_id, :actor_id, :action, :details)'
+            );
+            $log->execute([
+                'report_id' => $claim['lost_report_id'],
+                'actor_id' => $userId,
+                'action' => 'claimant_response',
+                'details' => json_encode(['claim_id' => $claimId], JSON_THROW_ON_ERROR),
+            ]);
+
+            $notify = $pdo->prepare(
+                "INSERT INTO notifications (user_id, event_type, title, message, related_report_id, related_claim_id)
+                 SELECT u.id, 'claimant_response', 'Jibu la claim limepokelewa',
+                        'Mwanafunzi ametuma taarifa za ziada kwa claim inayosubiri uhakiki.',
+                        :report_id, :claim_id
+                 FROM users u
+                 INNER JOIN roles r ON r.id = u.role_id
+                 WHERE r.name = 'officer' AND u.account_status = 'active'"
+            );
+            $notify->execute([
+                'report_id' => $claim['lost_report_id'],
+                'claim_id' => $claimId,
+            ]);
+
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            error_log('Claim response failed: ' . $exception->getMessage());
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Jibu halikuhifadhiwa. Tafadhali jaribu tena.',
+            ], 500);
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Taarifa za ziada zimetumwa kwa Officer.',
+            'data' => ['claim_id' => $claimId, 'status' => 'pending'],
+        ]);
+    }
+
     public static function mine(PDO $pdo, int $userId): void
     {
         $statement = $pdo->prepare(
