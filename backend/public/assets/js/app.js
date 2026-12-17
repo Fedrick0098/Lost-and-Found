@@ -170,7 +170,7 @@
   function setTheme(theme) {
     if (!['light', 'dark', 'campus'].includes(theme)) return;
     document.body.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#171615' : theme === 'campus' ? '#eff1e9' : '#f5f0e9');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#15121d' : theme === 'campus' ? '#f0f8f9' : '#f7f5fc');
     localStorage.setItem('rucu-theme', theme);
     document.querySelectorAll('[data-theme-choice]').forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
@@ -180,7 +180,7 @@
   function themeControl() {
     const current = document.body.dataset.theme || 'light';
     return '<div class="theme-control" aria-label="Badili theme">' +
-      [['light','Light'],['dark','Dark'],['campus','Campus']].map(([value,label]) =>
+      [['light','Mwangaza'],['dark','Usiku'],['campus','Aurora']].map(([value,label]) =>
         '<button type="button" data-action="set-theme" data-theme-choice="' + value +
         '" aria-pressed="' + (current === value) + '">' + label + '</button>').join('') + '</div>';
   }
