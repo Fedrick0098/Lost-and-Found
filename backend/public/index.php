@@ -16,6 +16,7 @@ use App\Claims\ClaimController;
 use App\Officer\OfficerClaimController;
 use App\Notifications\NotificationController;
 use App\Communications\CommunicationController;
+use App\Matching\MatchingSettingsController;
 use App\Matching\MemberMatchController;
 use App\Groups\PlatformGroupController;
 
