@@ -4,7 +4,7 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 
 ## Technology direction
 
-- Frontend: HTML5, CSS3, JavaScript, Bootstrap 5 (local assets; no CDN dependency).
+- Frontend: HTML5, CSS3, JavaScript, Bootstrap 5.0.2 (vendored local assets; no CDN dependency).
 - Backend: PHP 8.0+ with PDO and REST-style endpoints.
 - Database: MySQL.
 - Matching: a modular attribute-scoring engine; Python is optional and will only be introduced if testing demonstrates a clear need.
@@ -27,6 +27,18 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 4. The PHP application uses PDO. Ensure the `pdo_mysql` extension is enabled.
 
 The initial database schema is a foundation; application modules and API endpoints will be added incrementally. For an existing database, run `database/migrations/001_create_admin_activity_logs.sql` and `database/migrations/002_seed_item_categories.sql` once if those changes are not already applied; do not re-import the full schema.
+
+## Running the web application locally
+
+The frontend is served from `backend/public`. With XAMPP, configure `backend/public` as the Apache document root, start Apache and MySQL, then open `http://localhost/`. The application uses local Bootstrap 5.0.2 assets under `backend/public/assets/vendor`; it does not load frontend libraries from a CDN.
+
+For PHP's built-in development server, run this from the repository root:
+
+```bash
+php -S 127.0.0.1:8000 backend/public/index.php
+```
+
+Then open `http://127.0.0.1:8000/`. The router serves the frontend and local assets as well as API routes.
 
 ## Running the API locally
 
@@ -127,6 +139,7 @@ When a new report is submitted, the backend searches for opposite-type reports i
 Text similarity uses normalized word overlap. Suggestions scoring at least 30/100 are saved in `matches` with short, non-sensitive reasons. Candidate search is limited to 100 records per submitted report. A unique lost/found pair prevents duplicate records; existing Officer review decisions are preserved when a pair is encountered again.
 
 - `GET /api/officer/matches` — lists pending possible matches, highest score first, with pagination. Requires an active Officer session.
+- `GET /api/matches/mine` — lists possible matches connected only to the signed-in student's own lost-item reports. It returns non-secret match details and never returns ownership clues.
 - The matching engine never reads or uses `private_ownership_clues`. A score is only a lead for Officer review, not proof of ownership.
 - Matching errors are logged without blocking a user from submitting a report.
 
@@ -154,6 +167,17 @@ All state-changing claim and handover requests require `X-CSRF-Token`. Decisions
 
 Approving a claim does not close the case. The Officer must record the actual handover. Only then does the system create a unique handover record, mark both reports as `returned`, confirm the match, and notify the claimant. A rejected claim dismisses that match and returns both reports from `claim_pending` to `under_review`. A match score or claim message alone is never treated as proof of ownership.
 
+
+## Frontend screens
+
+The first responsive Swahili frontend is available at the application root:
+
+- Student: overview, own reports, report submission, own possible matches, claims, and notifications.
+- Officer: report review, possible matches, claim review, confidential ownership-clue inspection, claim decisions, and handover recording.
+- Administrator: pending account approval, with the option to activate an account as a Student or Officer.
+- Authentication: registration and login; new accounts remain pending until an Administrator approves them.
+
+The student match list is served by `GET /api/matches/mine`. It only returns matches whose lost-item report belongs to the authenticated Student. The Officer-only match endpoint remains separate.
 
 ## In-app Notifications API
 
