@@ -25,6 +25,128 @@ final class AdminController
         ]);
     }
 
+
+    /**
+     * Assign or revoke the Officer role. Administrator privileges cannot be
+     * granted through this endpoint; the first administrator stays CLI-managed.
+     *
+     * @param array<string, mixed> $input
+     */
+    public static function updateUserRole(
+        PDO $pdo,
+        int $targetUserId,
+        int $adminId,
+        array $input
+    ): void {
+        $roleName = $input['role'] ?? null;
+
+        if (!is_string($roleName) || !in_array($roleName, ['student', 'officer'], true)) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Role inayoruhusiwa ni student au officer.',
+            ], 422);
+        }
+
+        if ($targetUserId < 1 || $targetUserId === $adminId) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Huwezi kubadilisha role ya akaunti hii.',
+            ], 422);
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            $targetStatement = $pdo->prepare(
+                'SELECT u.id, u.account_status, r.name AS role
+                 FROM users u
+                 INNER JOIN roles r ON r.id = u.role_id
+                 WHERE u.id = :user_id
+                 FOR UPDATE'
+            );
+            $targetStatement->execute(['user_id' => $targetUserId]);
+            $target = $targetStatement->fetch();
+
+            if (!$target) {
+                $pdo->rollBack();
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Akaunti haijapatikana.',
+                ], 404);
+            }
+
+            if ($target['role'] === 'admin') {
+                $pdo->rollBack();
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Role ya Administrator haiwezi kubadilishwa kupitia API hii.',
+                ], 403);
+            }
+
+            if ($target['account_status'] !== 'active') {
+                $pdo->rollBack();
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Akaunti lazima iwe active kabla ya kupewa role.',
+                ], 409);
+            }
+
+            $roleStatement = $pdo->prepare(
+                'SELECT id FROM roles WHERE name = :role LIMIT 1'
+            );
+            $roleStatement->execute(['role' => $roleName]);
+            $roleId = $roleStatement->fetchColumn();
+
+            if ($roleId === false) {
+                throw new \RuntimeException('Configured role was not found.');
+            }
+
+            $updateStatement = $pdo->prepare(
+                'UPDATE users SET role_id = :role_id WHERE id = :user_id'
+            );
+            $updateStatement->execute([
+                'role_id' => $roleId,
+                'user_id' => $targetUserId,
+            ]);
+
+            $logStatement = $pdo->prepare(
+                'INSERT INTO admin_activity_logs
+                    (actor_user_id, target_user_id, action, details)
+                 VALUES (:actor_id, :target_id, :action, :details)'
+            );
+            $logStatement->execute([
+                'actor_id' => $adminId,
+                'target_id' => $targetUserId,
+                'action' => 'user_role_changed',
+                'details' => json_encode([
+                    'previous_role' => $target['role'],
+                    'new_role' => $roleName,
+                ], JSON_THROW_ON_ERROR),
+            ]);
+
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            error_log('Admin role update failed: ' . $exception->getMessage());
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Role haikubadilishwa. Tafadhali jaribu tena.',
+            ], 500);
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Role ya mtumiaji imesasishwa.',
+            'data' => [
+                'user_id' => $targetUserId,
+                'role' => $roleName,
+            ],
+        ]);
+    }
+
     /**
      * @param array<string, mixed> $input
      */
