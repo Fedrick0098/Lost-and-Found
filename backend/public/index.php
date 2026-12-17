@@ -8,6 +8,7 @@ use App\Http\JsonResponse;
 use App\Http\Request;
 use App\Security\SessionManager;
 use App\Reports\ReportController;
+use App\Officer\OfficerController;
 
 require_once __DIR__ . '/../src/Http/JsonResponse.php';
 require_once __DIR__ . '/../src/Http/Request.php';
@@ -16,7 +17,8 @@ require_once __DIR__ . '/../src/Auth/AuthController.php';
 require_once __DIR__ . '/../src/Security/AuthGuard.php';
 require_once __DIR__ . '/../src/Admin/AdminController.php';
 require_once __DIR__ . '/../src/Security/SecretEncryption.php';
-require_once __DIR__ . '/../src/Reports/ReportController.php';\nrequire_once __DIR__ . '/../src/Officer/OfficerController.php';
+require_once __DIR__ . '/../src/Reports/ReportController.php';
+require_once __DIR__ . '/../src/Officer/OfficerController.php';\nrequire_once __DIR__ . '/../src/Officer/OfficerController.php';
 
 header('X-Content-Type-Options: nosniff');
 
