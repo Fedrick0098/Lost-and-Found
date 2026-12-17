@@ -251,7 +251,8 @@ final class OfficerClaimController
             $statement = $pdo->prepare(
                 'SELECT c.id, c.match_id, c.claimant_user_id, c.status,
                         m.lost_report_id, m.found_report_id, m.review_status,
-                        lost.status AS lost_status, found.status AS found_status
+                        lost.status AS lost_status, found.status AS found_status,
+                        found.user_id AS found_owner_id
                  FROM claims c
                  INNER JOIN matches m ON m.id = c.match_id
                  INNER JOIN reports lost ON lost.id = m.lost_report_id
@@ -336,6 +337,23 @@ final class OfficerClaimController
                 'report_id' => $claim['lost_report_id'],
                 'claim_id' => $claimId,
             ]);
+
+            // Notify the student who reported finding the item as well.
+            if ((int) $claim['found_owner_id'] !== (int) $claim['claimant_user_id']) {
+                $notifyFinder = $pdo->prepare(
+                    "INSERT INTO notifications
+                        (user_id, event_type, title, message, related_report_id, related_claim_id)
+                     VALUES
+                        (:user_id, 'item_handed_over', 'Kesi ya kitu ulichopata imefungwa',
+                         'Officer amekamilisha makabidhiano ya kitu ulichoripoti kukipata.',
+                         :report_id, :claim_id)"
+                );
+                $notifyFinder->execute([
+                    'user_id' => $claim['found_owner_id'],
+                    'report_id' => $claim['found_report_id'],
+                    'claim_id' => $claimId,
+                ]);
+            }
 
             $pdo->commit();
         } catch (Throwable $exception) {
