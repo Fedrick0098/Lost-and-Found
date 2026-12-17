@@ -48,7 +48,7 @@ try {
   await mobile.getByRole('heading', { name: 'Ripoti zangu' }).waitFor();
   check('Student navigation opens the reports screen', true);
   await mobile.getByRole('button', { name: 'Ripoti kitu' }).click();
-  await mobile.getByRole('heading', { name: 'Toa taarifa ya kitu' }).waitFor();
+  await mobile.getByRole('heading', { name: 'Ripoti kitu' }).waitFor();
   check('Student navigation opens the report form', true);
   const dashboardOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   check('Student dashboard fits a 390px mobile viewport without horizontal overflow', !dashboardOverflow);
@@ -60,7 +60,7 @@ try {
   check('Admin navigation exposes WhatsApp sharing workspace',
     await adminPage.getByRole('button', { name: 'Usambazaji WhatsApp' }).count() === 1);
   await adminPage.getByRole('button', { name: 'Groups za mfumo' }).click();
-  await adminPage.getByRole('heading', { name: 'Groups za mfumo' }).waitFor();
+  await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
   check('Admin can navigate to centralized groups screen', true);
   await adminPage.getByRole('button', { name: 'Dark', exact: true }).click();
   check('signed-in Admin can switch theme', await adminPage.locator('body').getAttribute('data-theme') === 'dark');
