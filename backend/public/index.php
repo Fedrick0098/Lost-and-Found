@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 use App\Auth\AuthController;
+use App\Admin\AdminController;
+use App\Security\AuthGuard;
 use App\Http\JsonResponse;
 use App\Http\Request;
 use App\Security\SessionManager;
