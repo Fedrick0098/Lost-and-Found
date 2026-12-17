@@ -100,6 +100,8 @@ These are the remaining items that must not be described as completed:
 - Added a security-contract assertion to prevent that legacy-role regression.
 - Updated README role, matching-window, candidate-limit, claim-gating and PWA descriptions to reflect the current source.
 - Kept the existing modular structure, database model and route compatibility; no modules were deleted or rewritten.
+- Removed the redundant legacy `officer` role from five general API route allowlists. `AuthGuard` remains responsible for normalizing any legacy Officer account to Admin, so the two-role model is explicit at route boundaries.
+- Extended the claim/security contract test to assert the two-role allowlist rule and legacy-role normalization.
 
 ## 6. Recommended next implementation order
 
