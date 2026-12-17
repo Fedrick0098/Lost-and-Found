@@ -1,0 +1,620 @@
+(() => {
+  'use strict';
+
+  const app = document.getElementById('app');
+  const toastRegion = document.getElementById('toast-region');
+  const state = { user: null, csrf: null, tab: 'overview', cache: {} };
+  const roleNames = { student: 'Mwanafunzi / Mwanachuo', officer: 'Afisa wa Lost & Found', admin: 'Msimamizi wa Mfumo' };
+  const statusNames = {
+    submitted: 'Imepokelewa', under_review: 'Inakaguliwa', possible_match: 'Ina match',
+    claim_pending: 'Claim inakaguliwa', verification_required: 'Uhakiki unahitajika',
+    approved_for_handover: 'Imekubaliwa kukabidhiwa', returned: 'Imekabidhiwa',
+    rejected: 'Imekataliwa', archived: 'Imehifadhiwa',
+    suggested: 'Pendekezo jipya', officer_review: 'Inasubiri Officer',
+    dismissed: 'Imekataliwa', claim_opened: 'Claim imefunguliwa', confirmed: 'Imethibitishwa',
+    pending: 'Inasubiri', more_information_required: 'Taarifa zaidi zinahitajika',
+    approved: 'Imeidhinishwa', active: 'Hai', suspended: 'Imesimamishwa'
+  };
+  const statusClass = (value) => ['returned', 'approved', 'active', 'confirmed'].includes(value)
+    ? 'good' : ['rejected', 'dismissed', 'suspended'].includes(value) ? 'bad' : 'wait';
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+  }
+
+  function toast(message, type = 'success') {
+    const node = document.createElement('div');
+    node.className = 'app-toast' + (type === 'error' ? ' error' : '');
+    node.textContent = message;
+    toastRegion.appendChild(node);
+    window.setTimeout(() => node.remove(), 4200);
+  }
+
+  async function ensureCsrf() {
+    if (state.csrf) return state.csrf;
+    const response = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
+    const payload = await response.json();
+    if (!response.ok || !payload.success) throw new Error(payload.message || 'Imeshindikana kupata CSRF token.');
+    state.csrf = payload.data.csrf_token;
+    return state.csrf;
+  }
+
+  async function api(path, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    const headers = { Accept: 'application/json', ...(options.headers || {}) };
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (method !== 'GET' && method !== 'HEAD') headers['X-CSRF-Token'] = await ensureCsrf();
+
+    let response;
+    try {
+      response = await fetch(path, {
+        method,
+        headers,
+        credentials: 'same-origin',
+        body: options.body === undefined ? undefined : JSON.stringify(options.body)
+      });
+    } catch (error) {
+      throw new Error('Imeshindikana kuwasiliana na server. Hakikisha API imewashwa.');
+    }
+
+    let payload;
+    try { payload = await response.json(); }
+    catch (error) { throw new Error('Server imerudisha majibu yasiyo sahihi.'); }
+
+    if (!response.ok || payload.success === false) {
+      if (response.status === 419) state.csrf = null;
+      throw new Error(payload.message || 'Ombi halikukamilika.');
+    }
+    if (payload.data && payload.data.csrf_token) state.csrf = payload.data.csrf_token;
+    return payload.data || {};
+  }
+
+  function showLoading(message = 'Inapakia taarifa...') {
+    document.getElementById('main-content').innerHTML =
+      '<div class="panel empty-state"><span class="spinner-border spinner-border-sm text-success me-2"></span>' +
+      escapeHtml(message) + '</div>';
+  }
+
+  function dateLabel(value) {
+    if (!value) return '—';
+    const date = new Date(String(value).replace(' ', 'T'));
+    return Number.isNaN(date.getTime()) ? escapeHtml(value) :
+      date.toLocaleString('sw-TZ', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function pill(status) {
+    return '<span class="status-pill ' + statusClass(status) + '">' +
+      escapeHtml(statusNames[status] || status || 'Haijulikani') + '</span>';
+  }
+
+  function emptyState(icon, title, description, action = '') {
+    return '<div class="panel empty-state"><div class="empty-icon">' + icon + '</div><h3>' +
+      escapeHtml(title) + '</h3><p class="mb-0">' + escapeHtml(description) + '</p>' + action + '</div>';
+  }
+
+  function heading(title, description, action = '') {
+    return '<div class="page-heading"><div><h1>' + escapeHtml(title) +
+      '</h1><p>' + escapeHtml(description) + '</p></div>' + action + '</div>';
+  }
+
+  function renderAuth(mode = 'login') {
+    state.user = null;
+    app.innerHTML = \`
+      <div class="auth-layout">
+        <aside class="auth-aside">
+          <div>
+            <div class="brand-mark">LF</div>
+            <h1>Kitu kimepotea? Tusaidie kukipata.</h1>
+            <p>Mfumo mmoja wa RUCU wa kuripoti vitu vilivyopotea au kupatikana, kufuatilia taarifa na kuthibitisha umiliki kwa usalama.</p>
+            <div class="auth-points">
+              <div class="auth-point"><span>✓</span><span>Ripoti na fuatilia kwa reference number.</span></div>
+              <div class="auth-point"><span>✓</span><span>Pata taarifa za vitu vinavyoweza kufanana.</span></div>
+              <div class="auth-point"><span>✓</span><span>Uhakiki wa umiliki unasimamiwa na Officer.</span></div>
+            </div>
+          </div>
+          <footer class="small text-white-50">RUCU University · Lost & Found</footer>
+        </aside>
+        <main class="auth-main">
+          <div class="auth-card">
+            <div class="mb-4"><div class="text-success fw-bold small mb-2">RUCU LOST & FOUND</div>
+              <h2>Karibu kwenye mfumo</h2><p class="text-secondary mb-0">Ingia au fungua akaunti ya mwanachuo.</p>
+            </div>
+            <div class="auth-switch" role="tablist">
+              <button type="button" data-action="auth-mode" data-mode="login" class="\${mode === 'login' ? 'active' : ''}">Ingia</button>
+              <button type="button" data-action="auth-mode" data-mode="register" class="\${mode === 'register' ? 'active' : ''}">Jisajili</button>
+            </div>
+            <form id="auth-form" novalidate>
+              \${mode === 'register' ? \`
+                <div class="mb-3"><label class="form-label" for="full-name">Jina kamili</label><input class="form-control" id="full-name" name="full_name" autocomplete="name" required minlength="2" maxlength="150"></div>
+                <div class="mb-3"><label class="form-label" for="phone">Namba ya simu (hiari)</label><input class="form-control" id="phone" name="phone" autocomplete="tel" maxlength="30"></div>
+              \` : ''}
+              <div class="mb-3"><label class="form-label" for="email">Barua pepe</label><input class="form-control" id="email" name="email" type="email" autocomplete="email" required maxlength="190"></div>
+              <div class="mb-3"><label class="form-label" for="password">Nenosiri</label><input class="form-control" id="password" name="password" type="password" autocomplete="\${mode === 'login' ? 'current-password' : 'new-password'}" required minlength="8" maxlength="72"></div>
+              <button class="btn btn-success w-100 py-2 mt-2" type="submit">\${mode === 'login' ? 'Ingia kwenye akaunti' : 'Tuma usajili'}</button>
+              <div id="auth-feedback" class="small text-danger mt-3" role="alert"></div>
+            </form>
+            <p class="small text-secondary mt-4 mb-0">\${mode === 'register' ? 'Akaunti mpya itasubiri kuidhinishwa na msimamizi.' : 'Akaunti zilizosajiliwa zinahitaji kuidhinishwa kabla ya kuingia.'}</p>
+          </div>
+        </main>
+      </div>\`;
+  }
+
+  function navItems() {
+    if (state.user.role === 'officer') return [
+      ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti'], ['matches', '◎', 'Possible matches'],
+      ['claims', '✓', 'Claims'], ['notifications', '♧', 'Taarifa']
+    ];
+    if (state.user.role === 'admin') return [
+      ['overview', '⌂', 'Muhtasari'], ['pending', '♙', 'Akaunti zinazosubiri'], ['notifications', '♧', 'Taarifa']
+    ];
+    return [
+      ['overview', '⌂', 'Muhtasari'], ['reports', '▤', 'Ripoti zangu'], ['create', '+', 'Ripoti kitu'],
+      ['matches', '◎', 'Possible matches'], ['claims', '✓', 'Claims zangu'], ['notifications', '♧', 'Taarifa']
+    ];
+  }
+
+  function renderShell() {
+    const initials = (state.user.full_name || 'U').trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+    app.innerHTML = \`
+      <header class="app-topbar"><div class="topbar-inner">
+        <div class="brand-lockup"><div class="brand-symbol">LF</div><div><div class="brand-name">RUCU Lost & Found</div><div class="brand-subtitle">Mfumo wa vitu vilivyopotea na kupatikana</div></div></div>
+        <div class="topbar-actions"><div class="user-chip"><div class="user-avatar">\${escapeHtml(initials)}</div><div class="small"><div class="user-name fw-semibold">\${escapeHtml(state.user.full_name)}</div><div class="text-secondary" style="font-size:.7rem">\${escapeHtml(roleNames[state.user.role] || state.user.role)}</div></div></div><button class="btn btn-sm btn-outline-secondary" data-action="logout">Toka</button></div>
+      </div></header>
+      <div class="app-layout">
+        <aside class="sidebar"><div class="sidebar-label">Menyu kuu</div><nav class="side-nav" id="side-nav"></nav>
+          <div class="sidebar-note">Taarifa za siri za umiliki hazionekani kwa watumiaji wa kawaida. Officer ndiye anayezihakiki.</div>
+        </aside>
+        <main class="main-content" id="main-content" tabindex="-1"></main>
+      </div>
+      <footer class="app-footer"><span>RUCU Lost & Found · Mfumo wa usimamizi wa vitu</span><span>Developed by Dream in Binary</span></footer>\`;
+    renderNav();
+    loadTab('overview');
+  }
+
+  function renderNav() {
+    const nav = document.getElementById('side-nav');
+    if (!nav) return;
+    nav.innerHTML = navItems().map(([key, icon, label]) =>
+      '<button type="button" data-action="navigate" data-tab="' + key + '" class="' +
+      (state.tab === key ? 'active' : '') + '"><span class="nav-icon">' + icon +
+      '</span><span>' + label + '</span>' + (key === 'notifications' && state.cache.unread ?
+        '<span class="nav-count">' + state.cache.unread + '</span>' : '') + '</button>'
+    ).join('');
+  }
+
+  async function loadTab(tab) {
+    state.tab = tab;
+    renderNav();
+    showLoading();
+    try {
+      if (state.user.role === 'student') await loadStudentTab(tab);
+      else if (state.user.role === 'officer') await loadOfficerTab(tab);
+      else if (state.user.role === 'admin') await loadAdminTab(tab);
+      else throw new Error('Aina ya akaunti haitambuliki.');
+    } catch (error) {
+      document.getElementById('main-content').innerHTML = emptyState('!', 'Imeshindikana kupakia', error.message,
+        '<button class="btn btn-outline-success btn-sm mt-3" data-action="reload-tab">Jaribu tena</button>');
+    }
+  }
+
+  async function loadStudentTab(tab) {
+    const main = document.getElementById('main-content');
+    if (tab === 'overview') {
+      const [reports, matches, claims, notifications] = await Promise.all([
+        api('/api/reports/mine'), api('/api/matches/mine'), api('/api/claims/mine'), api('/api/notifications')
+      ]);
+      state.cache.unread = notifications.unread_count || 0;
+      renderNav();
+      main.innerHTML = heading('Habari, ' + state.user.full_name.split(' ')[0], 'Huu ni muhtasari wa taarifa zako za Lost & Found.') +
+        '<div class="row g-3 mb-4">' +
+        stat('Ripoti zako', reports.reports.length, '▤') +
+        stat('Possible matches', matches.matches.length, '◎') +
+        stat('Claims zako', claims.claims.length, '✓') +
+        stat('Hazijasomwa', notifications.unread_count || 0, '♧') + '</div>' +
+        '<div class="panel"><div class="d-flex justify-content-between align-items-center mb-3"><div><h2 class="section-title">Ripoti za hivi karibuni</h2><div class="section-subtitle">Taarifa ulizowasilisha</div></div><button class="btn btn-sm btn-outline-success" data-action="navigate" data-tab="reports">Ona zote</button></div>' +
+        (reports.reports.length ? reports.reports.slice(0, 4).map(reportCard).join('') :
+          emptyState('▤', 'Bado huna ripoti', 'Ukiripoti kitu kilichopotea au kupatikana, kitaonekana hapa.')) + '</div>';
+      return;
+    }
+    if (tab === 'reports') {
+      const data = await api('/api/reports/mine');
+      main.innerHTML = heading('Ripoti zangu', 'Fuatilia hali ya vitu ulivyoripoti.', '<button class="btn btn-success" data-action="navigate" data-tab="create">+ Ripoti kitu</button>') +
+        (data.reports.length ? data.reports.map(reportCard).join('') :
+          emptyState('▤', 'Hakuna ripoti bado', 'Anza kwa kutuma taarifa ya kitu kilichopotea au kupatikana.', '<button class="btn btn-success mt-3" data-action="navigate" data-tab="create">Tengeneza ripoti</button>'));
+      return;
+    }
+    if (tab === 'create') { await renderReportForm(); return; }
+    if (tab === 'matches') {
+      const data = await api('/api/matches/mine');
+      main.innerHTML = heading('Possible matches', 'Vitu vilivyopatikana vinavyoweza kufanana na ripoti zako za kupoteza.') +
+        '<div class="alert alert-info small">Alama ya kufanana ni pendekezo tu, si uthibitisho wa umiliki. Officer atahakiki claim yako.</div>' +
+        (data.matches.length ? data.matches.map(memberMatchCard).join('') :
+          emptyState('◎', 'Hakuna match kwa sasa', 'Mfumo utakuonyesha mapendekezo pale taarifa zinazofanana zitakapopatikana.'));
+      return;
+    }
+    if (tab === 'claims') {
+      const data = await api('/api/claims/mine');
+      main.innerHTML = heading('Claims zangu', 'Fuatilia maombi yako ya kuthibitisha umiliki.') +
+        (data.claims.length ? data.claims.map(claimCard).join('') :
+          emptyState('✓', 'Bado huna claim', 'Ukiwa na possible match, unaweza kuwasilisha claim kwa Officer.'));
+      return;
+    }
+    if (tab === 'notifications') { await renderNotifications(); return; }
+  }
+
+  function stat(label, value, icon) {
+    return '<div class="col-6 col-xl-3"><div class="stat-card"><div class="d-flex justify-content-between"><div class="stat-label">' +
+      escapeHtml(label) + '</div><div class="stat-icon">' + icon + '</div></div><div class="stat-value">' +
+      escapeHtml(value) + '</div></div></div>';
+  }
+
+  function reportCard(report) {
+    return '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(report.item_name) +
+      '</h3><div class="data-meta">' + escapeHtml(report.reference_code) + ' · ' + escapeHtml(report.category || '') +
+      ' · ' + (report.report_type === 'lost' ? 'Kilichopotea' : 'Kilichopatikana') + '</div></div>' +
+      pill(report.status) + '</div><div class="data-description">' + escapeHtml(report.description) +
+      '</div><div class="data-meta">Mahali: ' + escapeHtml(report.location) + ' · Tarehe: ' +
+      escapeHtml(report.incident_date) + '</div></article>';
+  }
+
+  function memberMatchCard(match) {
+    const reasons = Array.isArray(match.reasons) ? match.reasons : [];
+    return '<article class="data-card"><div class="data-card-head"><div><div class="data-meta mb-1">' +
+      escapeHtml(match.category) + ' · Ref: ' + escapeHtml(match.found_reference_code) + '</div><h3>' +
+      escapeHtml(match.found_item_name) + '</h3></div><div class="score-ring">' +
+      escapeHtml(Math.round(Number(match.score))) + '%</div></div><div class="data-description">' +
+      escapeHtml(match.found_description) + '</div><div class="data-meta">Rangi: ' +
+      escapeHtml(match.found_colour || 'Haijatajwa') + ' · Mahali: ' + escapeHtml(match.found_location) +
+      ' · Hifadhi: ' + escapeHtml(match.custody_location || 'Wasiliana na Officer') + '</div>' +
+      '<div class="reason-list">' + reasons.map((reason) => '<span class="reason-chip">' +
+        escapeHtml(typeof reason === 'string' ? reason : (reason.label || reason.reason || 'Kigezo kinafanana')) +
+        '</span>').join('') + '</div><div class="d-flex justify-content-end mt-3"><button class="btn btn-sm btn-success" data-action="open-claim" data-match="' +
+      escapeHtml(match.id) + '">Wasilisha claim</button></div></article>';
+  }
+
+  function claimCard(claim) {
+    return '<article class="data-card"><div class="data-card-head"><div><h3>' +
+      escapeHtml(claim.lost_item_name || 'Claim') + ' ↔ ' + escapeHtml(claim.found_item_name || '') +
+      '</h3><div class="data-meta">Claim #' + escapeHtml(claim.id) + ' · Match score ' +
+      escapeHtml(claim.match_score) + '%</div></div>' + pill(claim.status) + '</div>' +
+      (claim.decision_reason ? '<div class="data-description">' + escapeHtml(claim.decision_reason) + '</div>' : '') +
+      (claim.status === 'more_information_required' ? '<div class="mt-3"><label class="form-label" for="claim-response-' +
+        escapeHtml(claim.id) + '">Jibu ombi la Officer</label><textarea class="form-control mb-2" id="claim-response-' +
+        escapeHtml(claim.id) + '" rows="2" maxlength="2000" placeholder="Andika taarifa za ziada..."></textarea><button class="btn btn-sm btn-success" data-action="claim-response" data-claim="' +
+        escapeHtml(claim.id) + '">Tuma jibu</button></div>' : '') + '</article>';
+  }
+
+  async function renderReportForm() {
+    const main = document.getElementById('main-content');
+    const data = await api('/api/reports/categories');
+    main.innerHTML = heading('Ripoti kitu', 'Jaza taarifa sahihi kadri unavyoweza. Taarifa za siri za umiliki zitaonekana kwa Officer pekee.') +
+      '<form id="report-form" class="panel"><div class="row g-3">' +
+      '<div class="col-md-6"><label class="form-label" for="report-type">Aina ya ripoti</label><select class="form-select" id="report-type" name="report_type"><option value="lost">Nimepoteza kitu</option><option value="found">Nimepata kitu</option></select></div>' +
+      '<div class="col-md-6"><label class="form-label" for="category-id">Aina ya kitu</label><select class="form-select" id="category-id" name="category_id" required><option value="">Chagua aina</option>' +
+      data.categories.map((category) => '<option value="' + escapeHtml(category.id) + '">' + escapeHtml(category.name) + '</option>').join('') +
+      '</select></div><div class="col-md-6"><label class="form-label" for="item-name">Jina la kitu</label><input class="form-control" id="item-name" name="item_name" maxlength="120" required></div>' +
+      '<div class="col-md-6"><label class="form-label" for="incident-date">Tarehe ya tukio</label><input class="form-control" type="date" id="incident-date" name="incident_date" required></div>' +
+      '<div class="col-12"><label class="form-label" for="description">Maelezo ya kitu</label><textarea class="form-control" id="description" name="description" rows="3" minlength="5" maxlength="5000" required></textarea></div>' +
+      '<div class="col-md-6"><label class="form-label" for="colour">Rangi (hiari)</label><input class="form-control" id="colour" name="colour" maxlength="60"></div>' +
+      '<div class="col-md-6"><label class="form-label" for="brand-model">Brand / Model (hiari)</label><input class="form-control" id="brand-model" name="brand_model" maxlength="120"></div>' +
+      '<div class="col-md-6"><label class="form-label" for="location">Mahali kilipopotea/kupatikana</label><input class="form-control" id="location" name="location" maxlength="180" required></div>' +
+      '<div class="col-md-6"><label class="form-label" for="approx-time">Muda (hiari)</label><input class="form-control" type="time" id="approx-time" name="approximate_time"></div>' +
+      '<div class="col-12"><label class="form-label" for="distinctive">Alama za kipekee (hiari)</label><textarea class="form-control" id="distinctive" name="distinctive_features" rows="2" maxlength="2000"></textarea></div>' +
+      '<div class="col-12" id="ownership-field"><div class="secret-panel"><label class="form-label" for="ownership-clue">Siri ya kuthibitisha umiliki</label><textarea class="form-control" id="ownership-clue" name="ownership_clue" rows="2" maxlength="2000" placeholder="Mfano: alama ya ndani, sticker iliyofichika au kitu kilichomo ndani."></textarea><div class="small mt-2">Hii haitatangazwa kwenye ripoti. Officer pekee ndiye atakayeiona wakati wa uhakiki.</div></div></div>' +
+      '<div class="col-12 d-none" id="custody-field"><label class="form-label" for="custody-location">Kitu kimehifadhiwa wapi?</label><input class="form-control" id="custody-location" name="custody_location" maxlength="180" placeholder="Mfano: Ofisi ya Lost & Found"></div>' +
+      '<div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" data-action="navigate" data-tab="reports">Ghairi</button><button type="submit" class="btn btn-success">Tuma ripoti</button></div></div></form>';
+    document.getElementById('incident-date').value = new Date().toISOString().slice(0, 10);
+    updateReportTypeFields();
+  }
+
+  function updateReportTypeFields() {
+    const type = document.getElementById('report-type')?.value || 'lost';
+    const lost = type === 'lost';
+    document.getElementById('ownership-field')?.classList.toggle('d-none', !lost);
+    document.getElementById('custody-field')?.classList.toggle('d-none', lost);
+    const clue = document.getElementById('ownership-clue');
+    const custody = document.getElementById('custody-location');
+    if (clue) clue.required = lost;
+    if (custody) custody.required = !lost;
+  }
+
+  async function loadOfficerTab(tab) {
+    const main = document.getElementById('main-content');
+    if (tab === 'overview') {
+      const [reports, matches, claims, notifications] = await Promise.all([
+        api('/api/officer/reports'), api('/api/officer/matches'), api('/api/officer/claims?status=pending'), api('/api/notifications')
+      ]);
+      state.cache.unread = notifications.unread_count || 0;
+      renderNav();
+      main.innerHTML = heading('Muhtasari wa Officer', 'Kagua ripoti, possible matches na madai ya umiliki.') +
+        '<div class="row g-3 mb-4">' + stat('Ripoti zote', reports.reports.length, '▤') +
+        stat('Possible matches', matches.matches.length, '◎') + stat('Claims mpya', claims.claims.length, '✓') +
+        stat('Hazijasomwa', notifications.unread_count || 0, '♧') + '</div>' +
+        '<div class="panel"><h2 class="section-title mb-3">Claims zinazohitaji hatua</h2>' +
+        (claims.claims.length ? claims.claims.slice(0, 4).map(officerClaimCard).join('') :
+          emptyState('✓', 'Hakuna claim inayosubiri', 'Claims mpya zitaonekana hapa.')) + '</div>';
+      return;
+    }
+    if (tab === 'reports') {
+      const data = await api('/api/officer/reports');
+      main.innerHTML = heading('Ripoti zote', 'Kagua taarifa za vitu vilivyoripotiwa na wanachuo.') +
+        (data.reports.length ? data.reports.map(officerReportCard).join('') :
+          emptyState('▤', 'Hakuna ripoti', 'Ripoti mpya zitaonekana hapa.'));
+      return;
+    }
+    if (tab === 'matches') {
+      const data = await api('/api/officer/matches');
+      main.innerHTML = heading('Possible matches', 'Mapendekezo ya mfumo kwa ajili ya uchunguzi wa Officer.') +
+        (data.matches.length ? data.matches.map(officerMatchCard).join('') :
+          emptyState('◎', 'Hakuna possible match', 'Mapendekezo mapya yataonekana hapa.'));
+      return;
+    }
+    if (tab === 'claims') {
+      const data = await api('/api/officer/claims');
+      main.innerHTML = heading('Usimamizi wa claims', 'Kagua madai na thibitisha umiliki kabla ya makabidhiano.') +
+        (data.claims.length ? data.claims.map(officerClaimCard).join('') :
+          emptyState('✓', 'Hakuna claim', 'Claims za wanachuo zitaonekana hapa.'));
+      return;
+    }
+    if (tab === 'notifications') { await renderNotifications(); return; }
+  }
+
+  function officerReportCard(report) {
+    return '<article class="data-card"><div class="data-card-head"><div><h3>' +
+      escapeHtml(report.item_name) + '</h3><div class="data-meta">' + escapeHtml(report.reference_code) +
+      ' · ' + escapeHtml(report.reporter_name || '') + ' · ' + escapeHtml(report.report_type) +
+      '</div></div>' + pill(report.status) + '</div><div class="data-description">' +
+      escapeHtml(report.description) + '</div><div class="d-flex justify-content-between align-items-center gap-2"><span class="data-meta">' +
+      escapeHtml(report.location) + ' · ' + escapeHtml(report.incident_date) + '</span><button class="btn btn-sm btn-outline-success" data-action="report-detail" data-report="' +
+      escapeHtml(report.id) + '">Fungua</button></div></article>';
+  }
+
+  function officerMatchCard(match) {
+    const reasons = Array.isArray(match.reasons) ? match.reasons : [];
+    return '<article class="data-card"><div class="data-card-head"><div><div class="data-meta">' +
+      escapeHtml(match.category) + ' · ' + escapeHtml(match.lost_reference_code) + ' ↔ ' +
+      escapeHtml(match.found_reference_code) + '</div><h3 class="mt-1">' +
+      escapeHtml(match.lost_item_name) + ' ↔ ' + escapeHtml(match.found_item_name) +
+      '</h3></div><div class="score-ring">' + escapeHtml(Math.round(Number(match.score))) + '%</div></div>' +
+      '<div class="data-meta mt-2">Lost: ' + escapeHtml(match.lost_location) + ' · Found: ' +
+      escapeHtml(match.found_location) + '</div><div class="reason-list">' +
+      reasons.map((reason) => '<span class="reason-chip">' + escapeHtml(typeof reason === 'string' ? reason : (reason.label || reason.reason || 'Kigezo kinafanana')) + '</span>').join('') +
+      '</div><div class="mt-3">' + pill(match.review_status) + '</div></article>';
+  }
+
+  function officerClaimCard(claim) {
+    return '<article class="data-card"><div class="data-card-head"><div><h3>' +
+      escapeHtml(claim.lost_item_name || 'Claim') + ' ↔ ' + escapeHtml(claim.found_item_name || '') +
+      '</h3><div class="data-meta">' + escapeHtml(claim.claimant_name || '') + ' · ' +
+      escapeHtml(claim.claimant_email || '') + ' · Claim #' + escapeHtml(claim.id) + '</div></div>' +
+      pill(claim.status) + '</div><div class="data-description">' +
+      escapeHtml(claim.message || 'Hakuna ujumbe wa ziada.') + '</div><div class="d-flex justify-content-end"><button class="btn btn-sm btn-success" data-action="claim-detail" data-claim="' +
+      escapeHtml(claim.id) + '">Kagua claim</button></div></article>';
+  }
+
+  async function showReportDetail(id) {
+    const data = await api('/api/officer/reports/' + encodeURIComponent(id));
+    const report = data.report;
+    const transitions = {
+      submitted: ['under_review', 'rejected'],
+      under_review: ['possible_match', 'verification_required', 'rejected'],
+      possible_match: ['under_review', 'verification_required', 'rejected'],
+      verification_required: ['under_review', 'rejected'],
+      rejected: ['under_review', 'archived']
+    };
+    const options = (transitions[report.status] || []).map((status) =>
+      '<option value="' + status + '">' + escapeHtml(statusNames[status] || status) + '</option>').join('');
+    document.getElementById('main-content').innerHTML = heading('Taarifa ya ripoti', report.reference_code,
+      '<button class="btn btn-outline-secondary" data-action="navigate" data-tab="reports">Rudi kwenye ripoti</button>') +
+      '<div class="panel"><div class="d-flex justify-content-between mb-3"><h2 class="section-title">' +
+      escapeHtml(report.item_name) + '</h2>' + pill(report.status) + '</div><div class="detail-grid">' +
+      detail('Aina', report.report_type) + detail('Mwanachuo', report.reporter_name) +
+      detail('Barua pepe', report.reporter_email) + detail('Simu', report.reporter_phone) +
+      detail('Rangi', report.colour) + detail('Brand / Model', report.brand_model) +
+      detail('Tarehe', report.incident_date) + detail('Muda', report.approximate_time) +
+      detail('Mahali', report.location) + detail('Mahali pa kuhifadhi', report.custody_location) +
+      '</div><hr><div class="detail-field"><small>Maelezo</small><p>' + escapeHtml(report.description) + '</p></div>' +
+      '<div class="detail-field"><small>Alama za kipekee</small><p>' + escapeHtml(report.distinctive_features || '—') + '</p></div>' +
+      (report.ownership_clue ? '<div class="secret-panel mt-3"><strong>🔒 Siri ya umiliki — Officer pekee</strong><p class="mb-0 mt-2">' + escapeHtml(report.ownership_clue) + '</p></div>' : '') +
+      (options ? '<form id="report-status-form" class="border-top mt-4 pt-3"><input type="hidden" name="report_id" value="' + escapeHtml(report.id) + '"><label class="form-label" for="next-status">Badilisha hatua ya ukaguzi</label><div class="row g-2"><div class="col-md-5"><select class="form-select" id="next-status" name="status" required>' + options + '</select></div><div class="col-md-5"><input class="form-control" name="note" maxlength="1000" placeholder="Maelezo (hiari)"></div><div class="col-md-2"><button class="btn btn-success w-100">Hifadhi</button></div></div></form>' : '') + '</div>';
+  }
+
+  function detail(label, value) {
+    return '<div class="detail-field"><small>' + escapeHtml(label) + '</small><strong>' + escapeHtml(value || '—') + '</strong></div>';
+  }
+
+  async function showClaimDetail(id) {
+    const data = await api('/api/officer/claims/' + encodeURIComponent(id));
+    const claim = data.claim;
+    const main = document.getElementById('main-content');
+    main.innerHTML = heading('Uhakiki wa claim', 'Claim #' + claim.id + ' · ' + (claim.claimant_name || '')) +
+      '<div class="panel"><div class="d-flex justify-content-between align-items-start mb-3"><div><h2 class="section-title">' +
+      escapeHtml(claim.lost_item_name) + ' ↔ ' + escapeHtml(claim.found_item_name) + '</h2><div class="data-meta">Match score: ' +
+      escapeHtml(claim.match_score) + '% · ' + escapeHtml(claim.claimant_email) + '</div></div>' + pill(claim.status) + '</div>' +
+      '<div class="detail-grid">' + detail('Lost reference', claim.lost_reference_code) +
+      detail('Found reference', claim.found_reference_code) + detail('Rangi ya lost', claim.lost_colour) +
+      detail('Rangi ya found', claim.found_colour) + detail('Mahali lost', claim.lost_location) +
+      detail('Mahali found', claim.found_location) + detail('Hifadhi ya kitu', claim.custody_location) +
+      detail('Mawasiliano', claim.claimant_phone) + '</div><hr><div class="detail-field"><small>Ujumbe wa claim</small><p>' +
+      escapeHtml(claim.message || 'Hakuna ujumbe.') + '</p></div>' +
+      '<div class="secret-panel mt-3"><strong>🔒 Siri ya umiliki — taarifa ya siri</strong><p class="mb-0 mt-2">' +
+      escapeHtml(claim.ownership_clue || 'Hakuna siri iliyohifadhiwa.') + '</p><small class="d-block mt-2">Tumia taarifa hii kwa uhakiki wa ana kwa ana; usiishiriki na mtu asiyehusika.</small></div>' +
+      (claim.status === 'pending' || claim.status === 'more_information_required' ?
+        '<div class="mt-4"><label class="form-label" for="decision-reason">Sababu / maelekezo kwa mwanachuo</label><textarea id="decision-reason" class="form-control" rows="2" maxlength="2000" placeholder="Andika sababu ya kukataa au taarifa unazohitaji..."></textarea><div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-success" data-action="claim-decision" data-claim="' + escapeHtml(claim.id) + '" data-status="approved">Idhinisha claim</button><button class="btn btn-outline-warning" data-action="claim-decision" data-claim="' + escapeHtml(claim.id) + '" data-status="more_information_required">Omba taarifa zaidi</button><button class="btn btn-outline-danger" data-action="claim-decision" data-claim="' + escapeHtml(claim.id) + '" data-status="rejected">Kataa claim</button></div></div>' : '') +
+      (claim.status === 'approved' ? '<div class="border-top mt-4 pt-3"><div class="alert alert-success small">Claim imeidhinishwa. Hakikisha kitu kimekabidhiwa kwa mhusika kabla ya kurekodi makabidhiano.</div><label class="form-label" for="handover-notes">Maelezo ya makabidhiano (hiari)</label><textarea id="handover-notes" class="form-control mb-3" rows="2" maxlength="2000"></textarea><button class="btn btn-success" data-action="handover" data-claim="' + escapeHtml(claim.id) + '">Thibitisha makabidhiano halisi</button></div>' : '') +
+      '</div>';
+  }
+
+  async function loadAdminTab(tab) {
+    const main = document.getElementById('main-content');
+    if (tab === 'overview' || tab === 'pending') {
+      const data = await api('/api/admin/users/pending');
+      main.innerHTML = heading('Usimamizi wa akaunti', 'Idhinisha akaunti mpya na teua Officers wa Lost & Found.') +
+        (data.users.length ? data.users.map((user) =>
+          '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(user.full_name) +
+          '</h3><div class="data-meta">' + escapeHtml(user.email) + ' · ' + escapeHtml(user.created_at) +
+          '</div></div>' + pill(user.account_status) + '</div><div class="d-flex flex-wrap gap-2 mt-3">' +
+          '<button class="btn btn-sm btn-success" data-action="approve-user" data-user="' + escapeHtml(user.id) + '">Idhinisha</button></div></article>'
+        ).join('') : emptyState('♙', 'Hakuna akaunti zinazosubiri', 'Usajili mpya utaonekana hapa.'));
+      return;
+    }
+    if (tab === 'notifications') { await renderNotifications(); return; }
+  }
+
+  async function renderNotifications() {
+    const data = await api('/api/notifications');
+    state.cache.unread = data.unread_count || 0;
+    renderNav();
+    document.getElementById('main-content').innerHTML = heading('Taarifa zako', 'Ujumbe kuhusu ripoti, claims na hatua za mfumo.',
+      data.unread_count ? '<button class="btn btn-outline-success" data-action="read-all">Soma zote</button>' : '') +
+      (data.notifications.length ? '<div class="panel">' + data.notifications.map((item) =>
+        '<div class="notification-item ' + (item.read_at ? 'read' : '') + '"><span class="notification-dot"></span><div class="flex-grow-1"><div class="notification-title">' +
+        escapeHtml(item.title) + '</div><div class="notification-message">' + escapeHtml(item.message) +
+        '</div><div class="notification-time">' + dateLabel(item.created_at) + '</div></div>' +
+        (!item.read_at ? '<button class="btn btn-sm btn-outline-secondary align-self-center" data-action="read-notification" data-notification="' +
+          escapeHtml(item.id) + '">Soma</button>' : '') + '</div>'
+      ).join('') + '</div>' : emptyState('♧', 'Hakuna taarifa bado', 'Ukipata taarifa mpya zitaonekana hapa.'));
+  }
+
+  async function handleSubmit(event) {
+    const form = event.target;
+    if (form.id === 'auth-form') {
+      event.preventDefault();
+      const formData = new FormData(form);
+      const mode = form.querySelector('[name="full_name"]') ? 'register' : 'login';
+      const body = Object.fromEntries(formData.entries());
+      const button = form.querySelector('button[type="submit"]');
+      const feedback = document.getElementById('auth-feedback');
+      button.disabled = true; button.textContent = 'Inatuma...'; feedback.textContent = '';
+      try {
+        if (mode === 'register') {
+          await api('/api/auth/register', { method: 'POST', body });
+          toast('Usajili umepokelewa. Subiri akaunti iidhinishwe.');
+          renderAuth('login');
+        } else {
+          const data = await api('/api/auth/login', { method: 'POST', body });
+          state.user = data.user;
+          state.csrf = data.csrf_token;
+          renderShell();
+        }
+      } catch (error) {
+        feedback.textContent = error.message;
+        button.disabled = false;
+        button.textContent = mode === 'login' ? 'Ingia kwenye akaunti' : 'Tuma usajili';
+      }
+      return;
+    }
+    if (form.id === 'report-form') {
+      event.preventDefault();
+      const body = Object.fromEntries(new FormData(form).entries());
+      body.category_id = Number(body.category_id);
+      body.colour ||= null; body.brand_model ||= null; body.distinctive_features ||= null;
+      body.approximate_time ||= null; body.ownership_clue ||= null; body.custody_location ||= null;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true; button.textContent = 'Inahifadhi...';
+      try {
+        const data = await api('/api/reports', { method: 'POST', body });
+        toast('Ripoti imepokelewa. Reference: ' + data.reference_code);
+        state.cache = {};
+        loadTab('reports');
+      } catch (error) {
+        toast(error.message, 'error');
+        button.disabled = false; button.textContent = 'Tuma ripoti';
+      }
+      return;
+    }
+    if (form.id === 'report-status-form') {
+      event.preventDefault();
+      const body = Object.fromEntries(new FormData(form).entries());
+      const id = body.report_id; delete body.report_id;
+      try {
+        await api('/api/officer/reports/' + encodeURIComponent(id) + '/status', { method: 'PATCH', body });
+        toast('Hali ya ripoti imebadilishwa.');
+        loadTab('reports');
+      } catch (error) { toast(error.message, 'error'); }
+    }
+  }
+
+  async function handleClick(event) {
+    const control = event.target.closest('[data-action]');
+    if (!control) return;
+    const action = control.dataset.action;
+    try {
+      if (action === 'auth-mode') { renderAuth(control.dataset.mode); return; }
+      if (action === 'navigate') { loadTab(control.dataset.tab); return; }
+      if (action === 'reload-tab') { loadTab(state.tab); return; }
+      if (action === 'logout') {
+        await api('/api/auth/logout', { method: 'POST', body: {} });
+        state.user = null; state.csrf = null; state.cache = {};
+        renderAuth('login'); toast('Umetoka kwenye akaunti.'); return;
+      }
+      if (action === 'open-claim') {
+        if (!window.confirm('Unataka kuwasilisha claim kwa match hii? Officer atahakikisha umiliki wako.')) return;
+        await api('/api/claims', { method: 'POST', body: { match_id: Number(control.dataset.match) } });
+        toast('Claim imetumwa kwa Officer.');
+        loadTab('claims'); return;
+      }
+      if (action === 'claim-response') {
+        const id = control.dataset.claim;
+        const message = document.getElementById('claim-response-' + id)?.value || '';
+        await api('/api/claims/' + encodeURIComponent(id) + '/response', { method: 'PATCH', body: { message } });
+        toast('Jibu lako limetumwa kwa Officer.'); loadTab('claims'); return;
+      }
+      if (action === 'report-detail') { await showReportDetail(control.dataset.report); return; }
+      if (action === 'claim-detail') { await showClaimDetail(control.dataset.claim); return; }
+      if (action === 'claim-decision') {
+        const id = control.dataset.claim, status = control.dataset.status;
+        const reason = document.getElementById('decision-reason')?.value?.trim() || '';
+        if (status !== 'approved' && !reason) { toast('Andika sababu au maelekezo kwanza.', 'error'); return; }
+        if (!window.confirm('Unathibitisha uamuzi huu wa claim?')) return;
+        await api('/api/officer/claims/' + encodeURIComponent(id) + '/decision', {
+          method: 'PATCH', body: { status, decision_reason: reason || null }
+        });
+        toast('Uamuzi umehifadhiwa.'); loadTab('claims'); return;
+      }
+      if (action === 'handover') {
+        if (!window.confirm('Thibitisha kuwa kitu kimekabidhiwa moja kwa moja kwa mmiliki?')) return;
+        const notes = document.getElementById('handover-notes')?.value || '';
+        await api('/api/officer/claims/' + encodeURIComponent(control.dataset.claim) + '/handover', {
+          method: 'POST', body: { notes: notes || null }
+        });
+        toast('Makabidhiano yamehifadhiwa.'); loadTab('claims'); return;
+      }
+      if (action === 'read-notification') {
+        await api('/api/notifications/' + encodeURIComponent(control.dataset.notification) + '/read', { method: 'PATCH', body: {} });
+        loadTab('notifications'); return;
+      }
+      if (action === 'read-all') {
+        await api('/api/notifications/read-all', { method: 'PATCH', body: {} });
+        toast('Taarifa zote zimewekewa alama ya kusomwa.'); loadTab('notifications'); return;
+      }
+      if (action === 'approve-user') {
+        const id = control.dataset.user;
+        await api('/api/admin/users/' + encodeURIComponent(id) + '/status', { method: 'PATCH', body: { account_status: 'active' } });
+        toast('Akaunti imeidhinishwa.'); loadTab('pending'); return;
+      }
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  }
+
+  async function boot() {
+    try {
+      const data = await api('/api/auth/me');
+      state.user = data.user;
+      await ensureCsrf();
+      renderShell();
+    } catch (error) {
+      renderAuth('login');
+    }
+  }
+
+  app.addEventListener('click', handleClick);
+  app.addEventListener('submit', handleSubmit);
+  app.addEventListener('change', (event) => {
+    if (event.target.id === 'report-type') updateReportTypeFields();
+  });
+  boot();
+})();
