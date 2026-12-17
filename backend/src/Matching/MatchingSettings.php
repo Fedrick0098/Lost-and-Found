@@ -74,7 +74,7 @@ final class MatchingSettings
         $weightsInput = $input['weights'] ?? null;
         // Request::json() decodes the top-level JSON object to an array,
         // while nested JSON objects (such as weights) remain stdClass.
-        if ($weightsInput instanceof \\stdClass) {
+        if ($weightsInput instanceof \stdClass) {
             $weightsInput = get_object_vars($weightsInput);
         }
 
