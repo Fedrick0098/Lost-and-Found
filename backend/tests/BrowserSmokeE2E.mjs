@@ -173,7 +173,7 @@ try {
   check('Admin navigation exposes WhatsApp sharing workspace',
     await adminPage.getByRole('button', { name: 'Usambazaji WhatsApp' }).count() === 1);
   await adminPage.getByRole('button', { name: 'Groups za mfumo' }).click();
-  await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
+  await adminPage.getByRole('heading', { name: 'Usimamizi wa Groups za Mfumo' }).waitFor();
   check('Admin can navigate to centralized groups screen', true);
 
   const browserGroupName = `Browser E2E Group ${Date.now()}`;
@@ -188,11 +188,11 @@ try {
   check('Admin can open group membership management from the browser UI', true);
 
   await adminPage.getByRole('button', { name: 'Rudi kwenye groups' }).click();
-  await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
+  await adminPage.getByRole('heading', { name: 'Usimamizi wa Groups za Mfumo' }).waitFor();
   const removableGroup = adminPage.locator('.data-card').filter({ has: adminPage.getByRole('heading', { name: browserGroupName }) });
   adminPage.once('dialog', (dialog) => dialog.accept());
   await removableGroup.locator('[data-action="delete-platform-group"]').click();
-  await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
+  await adminPage.getByRole('heading', { name: 'Usimamizi wa Groups za Mfumo' }).waitFor();
   await adminPage.waitForFunction((name) =>
     ![...document.querySelectorAll('.data-card h3')].some((heading) => heading.textContent === name), browserGroupName);
   check('Admin can delete a group through the browser UI', true);
@@ -218,7 +218,7 @@ try {
   await adminPage.waitForFunction(() =>
     document.querySelector('#matching-minimum-score')?.value === '31');
   await adminPage.getByRole('button', { name: 'Groups za mfumo' }).click();
-  await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
+  await adminPage.getByRole('heading', { name: 'Usimamizi wa Groups za Mfumo' }).waitFor();
   await adminPage.getByRole('button', { name: 'Mipangilio ya matching' }).click();
   await adminPage.locator('#matching-settings-form').waitFor({ state: 'visible' });
   check('Admin can save Matching Engine settings and reload the persisted value',
