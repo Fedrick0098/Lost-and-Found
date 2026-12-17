@@ -50,7 +50,7 @@ final class MatchingService
                    'rejected', 'archived', 'approved_for_handover', 'returned'
                )
              ORDER BY incident_date DESC
-             LIMIT " . $settings['candidate_limit'] . "
+             LIMIT " . $settings['candidate_limit']
         );
         $candidateStatement->execute([
             'report_type' => $oppositeType,
