@@ -114,6 +114,27 @@ final class MatchingService
                         . '. Ingia kwenye mfumo uangalie pendekezo na uwasilishe claim ikiwa unakitambua.',
                     'related_report_id' => $foundReportId,
                 ]);
+
+                // Alert every active Admin as well; the match still requires human review.
+                $adminNotification = $pdo->prepare(
+                    "INSERT INTO notifications (
+                        user_id, event_type, title, message, related_report_id
+                     )
+                     SELECT u.id, :event_type, :title, :message, :related_report_id
+                     FROM users u
+                     INNER JOIN roles r ON r.id = u.role_id
+                     WHERE r.name = 'admin' AND u.account_status = 'active'"
+                );
+                $adminNotification->execute([
+                    'event_type' => 'possible_match_admin',
+                    'title' => 'Match mpya inahitaji ukaguzi',
+                    'message' => 'Matching Engine imegundua taarifa zinazoweza kufanana. Ripoti iliyopotea: '
+                        . $lostReport['reference_code']
+                        . '; ripoti iliyopatikana: ' . $foundReport['reference_code']
+                        . '; kiwango cha ulinganifu: ' . round((float) $result['score']) . '%. '
+                        . 'Kagua sababu na uthibitishe kabla ya kuruhusu claim au makabidhiano.',
+                    'related_report_id' => $foundReportId,
+                ]);
             }
 
             $saved += $insertMatch->rowCount() > 0 ? 1 : 0;
