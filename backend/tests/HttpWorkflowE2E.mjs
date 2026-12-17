@@ -133,7 +133,7 @@ const studentMatches = await lostStudent.request('GET', '/api/matches/mine');
 assert.equal(studentMatches.status, 200, JSON.stringify(studentMatches.payload));
 const match = studentMatches.payload?.data?.matches?.[0];
 check('Matching Engine creates a cross-report suggestion visible to the owner', () => {
-  assert.ok(match?.id > 0);
+  assert.ok(match?.id > 0, JSON.stringify(studentMatches.payload));
   assert.equal(match.review_status, 'suggested');
   assert.equal(Object.hasOwn(match, 'custody_location'), false);
   assert.equal(JSON.stringify(match).includes('Lost-and-Found Office'), false);
