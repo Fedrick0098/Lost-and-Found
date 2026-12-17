@@ -6,6 +6,9 @@ declare(strict_types=1);
  * Never run against a production database.
  */
 $pdo = require __DIR__ . '/../config/database.php';
+// Reset mutable settings left by the preceding MySQL integration test.
+$pdo->exec("DELETE FROM system_settings WHERE setting_key = 'matching'");
+
 $roles = $pdo->query("SELECT name, id FROM roles WHERE name IN ('student', 'admin')")->fetchAll(PDO::FETCH_KEY_PAIR);
 if (!isset($roles['student'], $roles['admin'])) {
     throw new RuntimeException('Required roles are missing from the test schema.');
