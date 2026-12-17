@@ -162,4 +162,4 @@ An administrator first approves a user account, then assigns the `officer` role 
 - `GET /api/officer/reports/{id}` — opens one report and its confidential ownership clue. This endpoint is restricted to active Officers and is not available to students.
 - `PATCH /api/officer/reports/{id}/status` — updates a report's review status and records the change in case activity history. Requires the CSRF header.
 
-The Officer workflow currently supports review states such as `under_review`, `possible_match`, and `verification_required`. It deliberately does not allow this endpoint to set `approved_for_handover` or `returned`: those states must wait for the claim-verification and actual handover workflow. A status transition must follow the allowed transition map in the backend.
+The Officer report-status endpoint supports review states such as `under_review`, `possible_match`, and `verification_required`. It deliberately does not allow this endpoint to set `approved_for_handover` or `returned`; claim approval and actual handover are handled only through the dedicated claim workflow. A status transition must follow the allowed transition map in the backend.
