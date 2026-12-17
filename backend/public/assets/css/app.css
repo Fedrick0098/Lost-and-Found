@@ -613,3 +613,20 @@ body[data-theme="campus"] .auth-aside { background: radial-gradient(circle at 85
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* Keep the collapsible mobile navigation inside the app viewport. */
+@media (max-width: 900px) {
+  .app-layout,
+  .sidebar,
+  .sidebar.nav-open,
+  .sidebar.nav-open .side-nav {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sidebar.nav-open .side-nav {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
