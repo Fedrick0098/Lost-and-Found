@@ -91,6 +91,27 @@ try {
   await adminPage.getByRole('button', { name: 'Groups za mfumo' }).click();
   await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
   check('Admin can navigate to centralized groups screen', true);
+
+  const browserGroupName = `Browser E2E Group ${Date.now()}`;
+  await adminPage.locator('#platform-group-name').fill(browserGroupName);
+  await adminPage.locator('[data-action="create-platform-group"]').click();
+  await adminPage.getByRole('heading', { name: browserGroupName }).waitFor({ state: 'visible' });
+  check('Admin can create a university-wide group through the browser UI', true);
+
+  const browserGroupCard = adminPage.locator('.data-card').filter({ has: adminPage.getByRole('heading', { name: browserGroupName }) });
+  await browserGroupCard.locator('[data-action="manage-platform-group-members"]').click();
+  await adminPage.getByRole('heading', { name: 'Wanachama: ' + browserGroupName }).waitFor();
+  check('Admin can open group membership management from the browser UI', true);
+
+  await adminPage.getByRole('button', { name: 'Rudi kwenye groups' }).click();
+  await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
+  const removableGroup = adminPage.locator('.data-card').filter({ has: adminPage.getByRole('heading', { name: browserGroupName }) });
+  await removableGroup.locator('[data-action="delete-platform-group"]').click();
+  adminPage.once('dialog', (dialog) => dialog.accept());
+  await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
+  await adminPage.waitForFunction((name) =>
+    ![...document.querySelectorAll('.data-card h3')].some((heading) => heading.textContent === name), browserGroupName);
+  check('Admin can delete a group through the browser UI', true);
   const browserErrors = [];
   adminPage.on('pageerror', (error) => browserErrors.push(error.message));
   adminPage.on('console', (message) => {
