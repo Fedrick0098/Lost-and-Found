@@ -265,7 +265,7 @@ if ($reportCategoriesRoute || $myReportsRoute || $createReportRoute) {
             ReportController::categories($pdo);
         }
 
-        $user = AuthGuard::requireRole($pdo, ['student', 'officer', 'admin']);
+        $user = AuthGuard::requireRole($pdo, ['student', 'admin']);
 
         if ($myReportsRoute) {
             ReportController::mine($pdo, $user);
@@ -322,7 +322,7 @@ if ($reportAttachmentUpload || $reportAttachmentView) {
     try {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
-        $user = AuthGuard::requireRole($pdo, ['student', 'officer', 'admin']);
+        $user = AuthGuard::requireRole($pdo, ['student', 'admin']);
         if ($reportAttachmentUpload) {
             ReportAttachmentController::upload($pdo, (int) $uploadAttachmentMatches[1], $user);
         }
@@ -435,7 +435,7 @@ if ($claimsMineRoute || $claimsCreateRoute || $claimResponseMatch) {
     try {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
-        $user = AuthGuard::requireRole($pdo, ['student', 'officer', 'admin']);
+        $user = AuthGuard::requireRole($pdo, ['student', 'admin']);
 
         if ($claimsMineRoute) {
             ClaimController::mine($pdo, (int) $user['id']);
@@ -681,7 +681,7 @@ if ($announcementsRoute) {
     try {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
-        $user = AuthGuard::requireRole($pdo, ['student', 'officer', 'admin']);
+        $user = AuthGuard::requireRole($pdo, ['student', 'admin']);
         if ($method === 'GET') {
             CommunicationController::announcements($pdo, $user);
         }
@@ -718,7 +718,7 @@ if ($notificationsRoute || $notificationsReadAllRoute || $notificationReadMatch)
     try {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
-        $user = AuthGuard::requireRole($pdo, ['student', 'officer', 'admin']);
+        $user = AuthGuard::requireRole($pdo, ['student', 'admin']);
 
         if ($notificationsRoute) {
             NotificationController::index($pdo, (int) $user['id']);
