@@ -80,4 +80,62 @@ final class MatchController
             ],
         ]);
     }
+    public static function markForReview(PDO $pdo, int $matchId): void
+    {
+        $lookup = $pdo->prepare(
+            "SELECT m.review_status, m.found_report_id, lost.user_id, lost.reference_code
+             FROM matches m
+             INNER JOIN reports lost ON lost.id = m.lost_report_id
+             WHERE m.id = :match_id
+             LIMIT 1"
+        );
+        $lookup->execute(['match_id' => $matchId]);
+        $match = $lookup->fetch(PDO::FETCH_ASSOC);
+
+        if (!$match) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Match haijapatikana.',
+            ], 404);
+        }
+
+        if ($match['review_status'] === 'suggested') {
+            $update = $pdo->prepare(
+                "UPDATE matches
+                 SET review_status = 'officer_review'
+                 WHERE id = :match_id AND review_status = 'suggested'"
+            );
+            $update->execute(['match_id' => $matchId]);
+
+            if ($update->rowCount() === 1) {
+                $notification = $pdo->prepare(
+                    "INSERT INTO notifications (
+                        user_id, event_type, title, message, related_report_id
+                     ) VALUES (
+                        :user_id, 'match_under_review', :title, :message, :related_report_id
+                     )"
+                );
+                $notification->execute([
+                    'user_id' => (int) $match['user_id'],
+                    'title' => 'Msimamizi anakagua ulinganifu',
+                    'message' => 'Msimamizi ameanza kukagua taarifa inayoweza kufanana na ripoti yako '
+                        . $match['reference_code']
+                        . '. Utapokea taarifa nyingine baada ya hatua inayofuata.',
+                    'related_report_id' => (int) $match['found_report_id'],
+                ]);
+            }
+        } elseif ($match['review_status'] !== 'officer_review') {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Match hii haiwezi kupelekwa kwenye ukaguzi katika hatua yake ya sasa.',
+            ], 409);
+        }
+
+        JsonResponse::send([
+            'success' => true,
+            'message' => 'Match imewekwa kwenye ukaguzi wa msimamizi.',
+            'data' => ['match_id' => $matchId, 'review_status' => 'officer_review'],
+        ]);
+    }
+
 }
