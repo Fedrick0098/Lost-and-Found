@@ -355,9 +355,9 @@
       escapeHtml(title) + '</h3><p class="mb-0">' + escapeHtml(description) + '</p>' + action + '</div>';
   }
 
-  function heading(title, description, action = '', preserveTitle = false) {
+  function heading(title, description, action = '', preserveTitle = false, preserveDescription = false) {
     return '<div class="page-heading"><div><h1' + (preserveTitle ? ' data-no-translate' : '') + '>' + escapeHtml(title) +
-      '</h1><p>' + escapeHtml(description) + '</p></div>' + action + '</div>';
+      '</h1><p' + (preserveDescription ? ' data-no-translate' : '') + '>' + escapeHtml(description) + '</p></div>' + action + '</div>';
   }
 
 
@@ -786,40 +786,40 @@
     const options = (transitions[report.status] || []).map((status) =>
       '<option value="' + status + '">' + escapeHtml(statusNames[status] || status) + '</option>').join('');
     document.getElementById('main-content').innerHTML = heading('Taarifa ya ripoti', report.reference_code,
-      '<button class="btn btn-outline-secondary" data-action="navigate" data-tab="reports">Rudi kwenye ripoti</button>') +
+      '<button class="btn btn-outline-secondary" data-action="navigate" data-tab="reports">Rudi kwenye ripoti</button>', false, true) +
       '<div class="panel"><div class="d-flex justify-content-between mb-3"><h2 class="section-title">' +
-      escapeHtml(report.item_name) + '</h2>' + pill(report.status) + '</div><div class="detail-grid">' +
+      userText(report.item_name) + '</h2>' + pill(report.status) + '</div><div class="detail-grid">' +
       detail('Aina', report.report_type) + detail('Mwanachuo', report.reporter_name) +
       detail('Barua pepe', report.reporter_email) + detail('Simu', report.reporter_phone) +
       detail('Rangi', report.colour) + detail('Brand / Model', report.brand_model) +
       detail('Tarehe', report.incident_date) + detail('Muda', report.approximate_time) +
       detail('Mahali', report.location) + detail('Mahali pa kuhifadhi', report.custody_location) +
-      '</div><hr><div class="detail-field"><small>Maelezo</small><p>' + escapeHtml(report.description) + '</p></div>' + reportAttachmentMarkup(report) +
-      '<div class="detail-field"><small>Alama za kipekee</small><p>' + escapeHtml(report.distinctive_features || '—') + '</p></div>' +
-      (report.ownership_clue ? '<div class="secret-panel mt-3"><strong>🔒 Siri ya umiliki — Msimamizi pekee</strong><p class="mb-0 mt-2">' + escapeHtml(report.ownership_clue) + '</p></div>' : '') +
+      '</div><hr><div class="detail-field"><small>Maelezo</small><p>' + userText(report.description) + '</p></div>' + reportAttachmentMarkup(report) +
+      '<div class="detail-field"><small>Alama za kipekee</small><p>' + userText(report.distinctive_features || '—') + '</p></div>' +
+      (report.ownership_clue ? '<div class="secret-panel mt-3"><strong>🔒 Siri ya umiliki — Msimamizi pekee</strong><p class="mb-0 mt-2">' + userText(report.ownership_clue) + '</p></div>' : '') +
       (options ? '<form id="report-status-form" class="border-top mt-4 pt-3"><input type="hidden" name="report_id" value="' + escapeHtml(report.id) + '"><label class="form-label" for="next-status">Badilisha hatua ya ukaguzi</label><div class="row g-2"><div class="col-md-5"><select class="form-select" id="next-status" name="status" required>' + options + '</select></div><div class="col-md-5"><input class="form-control" name="note" maxlength="1000" placeholder="Maelezo (hiari)"></div><div class="col-md-2"><button class="btn btn-success w-100">Hifadhi</button></div></div></form>' : '') + '</div>';
   }
 
   function detail(label, value) {
-    return '<div class="detail-field"><small>' + escapeHtml(label) + '</small><strong>' + escapeHtml(value || '—') + '</strong></div>';
+    return '<div class="detail-field"><small>' + escapeHtml(label) + '</small><strong>' + userText(value || '—') + '</strong></div>';
   }
 
   async function showClaimDetail(id) {
     const data = await api('/api/officer/claims/' + encodeURIComponent(id));
     const claim = data.claim;
     const main = document.getElementById('main-content');
-    main.innerHTML = heading('Uhakiki wa claim', 'Claim #' + claim.id + ' · ' + (claim.claimant_name || '')) +
+    main.innerHTML = heading('Uhakiki wa claim', 'Claim #' + claim.id + ' · ' + (claim.claimant_name || ''), '', false, true) +
       '<div class="panel"><div class="d-flex justify-content-between align-items-start mb-3"><div><h2 class="section-title">' +
-      escapeHtml(claim.lost_item_name) + ' ↔ ' + escapeHtml(claim.found_item_name) + '</h2><div class="data-meta">Match score: ' +
-      escapeHtml(claim.match_score) + '% · ' + escapeHtml(claim.claimant_email) + '</div></div>' + pill(claim.status) + '</div>' +
+      userText(claim.lost_item_name) + ' ↔ ' + userText(claim.found_item_name) + '</h2><div class="data-meta">Match score: ' +
+      escapeHtml(claim.match_score) + '% · ' + userText(claim.claimant_email) + '</div></div>' + pill(claim.status) + '</div>' +
       '<div class="detail-grid">' + detail('Lost reference', claim.lost_reference_code) +
       detail('Found reference', claim.found_reference_code) + detail('Rangi ya lost', claim.lost_colour) +
       detail('Rangi ya found', claim.found_colour) + detail('Mahali lost', claim.lost_location) +
       detail('Mahali found', claim.found_location) + detail('Hifadhi ya kitu', claim.custody_location) +
       detail('Mawasiliano', claim.claimant_phone) + '</div><hr><div class="detail-field"><small>Ujumbe wa claim</small><p>' +
-      escapeHtml(claim.message || 'Hakuna ujumbe.') + '</p></div>' +
+      userText(claim.message || 'Hakuna ujumbe.') + '</p></div>' +
       '<div class="secret-panel mt-3"><strong>🔒 Siri ya umiliki — taarifa ya siri</strong><p class="mb-0 mt-2">' +
-      escapeHtml(claim.ownership_clue || 'Hakuna siri iliyohifadhiwa.') + '</p><small class="d-block mt-2">Tumia taarifa hii kwa uhakiki wa ana kwa ana; usiishiriki na mtu asiyehusika.</small></div>' +
+      userText(claim.ownership_clue || 'Hakuna siri iliyohifadhiwa.') + '</p><small class="d-block mt-2">Tumia taarifa hii kwa uhakiki wa ana kwa ana; usiishiriki na mtu asiyehusika.</small></div>' +
       (claim.status === 'pending' || claim.status === 'more_information_required' ?
         '<div class="mt-4"><label class="form-label" for="decision-reason">Sababu / maelekezo kwa mwanachuo</label><textarea id="decision-reason" class="form-control" rows="2" maxlength="2000" placeholder="Andika sababu ya kukataa au taarifa unazohitaji..."></textarea><div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-success" data-action="claim-decision" data-claim="' + escapeHtml(claim.id) + '" data-status="approved">Idhinisha claim</button><button class="btn btn-outline-warning" data-action="claim-decision" data-claim="' + escapeHtml(claim.id) + '" data-status="more_information_required">Omba taarifa zaidi</button><button class="btn btn-outline-danger" data-action="claim-decision" data-claim="' + escapeHtml(claim.id) + '" data-status="rejected">Kataa claim</button></div></div>' : '') +
       (claim.status === 'approved' ? '<div class="border-top mt-4 pt-3"><div class="alert alert-success small">Claim imeidhinishwa. Hakikisha kitu kimekabidhiwa kwa mhusika kabla ya kurekodi makabidhiano.</div><label class="form-label" for="handover-notes">Maelezo ya makabidhiano (hiari)</label><textarea id="handover-notes" class="form-control mb-3" rows="2" maxlength="2000"></textarea><button class="btn btn-success" data-action="handover" data-claim="' + escapeHtml(claim.id) + '">Thibitisha makabidhiano halisi</button></div>' : '') +
