@@ -406,7 +406,7 @@ final class ReportController
         $statement = $pdo->prepare(
             "SELECT r.id, r.reference_code, r.report_type, r.category_id, r.item_name,
                     r.description, r.colour, r.brand_model, r.incident_date,
-                    r.approximate_time, r.location, r.custody_location,
+                    r.approximate_time, r.location,
                     r.status, r.created_at, c.name AS category,
                     (SELECT JSON_ARRAYAGG(JSON_OBJECT('id', a.id)) FROM report_attachments a WHERE a.report_id = r.id) AS attachments
              FROM reports r
