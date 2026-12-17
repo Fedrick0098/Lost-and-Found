@@ -197,11 +197,11 @@
   }
 
   function languageControl() {
-    return '<div class="language-control" role="group" aria-label="Chagua lugha">' +
-      '<span class="language-mark" aria-hidden="true">文A</span>' +
+    return '<div class="language-control" role="group" aria-label="Language / Lugha" title="Choose interface language">' +
+      '<span class="language-mark" aria-hidden="true">Aa</span>' +
       [['en','EN'],['sw','KISW']].map(([value, label]) =>
         '<button type="button" data-action="set-language" data-language-choice="' + value +
-        '" aria-pressed="' + (currentLanguage === value) + '">' + label + '</button>').join('') +
+        '" aria-label="' + (value === 'en' ? 'English' : 'Kiswahili') + '" aria-pressed="' + (currentLanguage === value) + '">' + label + '</button>').join('') +
       '</div>';
   }
 
