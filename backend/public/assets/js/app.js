@@ -333,6 +333,7 @@
     }
     if (tab === 'reports') {
       const data = await api('/api/reports/mine');
+      state.cache.reports = data.reports;
       main.innerHTML = heading('Ripoti zangu', 'Fuatilia na tafuta taarifa ulizowasilisha.', '<button class="btn btn-success" data-action="navigate" data-tab="create">+ Ripoti kitu</button>') +
         (data.reports.length ? filterableCards(data.reports, reportCard, 'student-reports') :
           emptyState('▤', 'Hakuna ripoti bado', 'Anza kwa kutuma taarifa ya kitu kilichopotea au kupatikana.', '<button class="btn btn-success mt-3" data-action="navigate" data-tab="create">Tengeneza ripoti</button>'));
@@ -381,7 +382,9 @@
       ' · ' + (report.report_type === 'lost' ? 'Kilichopotea' : 'Kilichopatikana') + '</div></div>' +
       pill(report.status) + '</div><div class="data-description">' + escapeHtml(report.description) +
       '</div>' + reportAttachmentMarkup(report) + '<div class="data-meta">Mahali: ' + escapeHtml(report.location) + ' · Tarehe: ' +
-      escapeHtml(report.incident_date) + '</div></article>';
+      escapeHtml(report.incident_date) + '</div>' +
+      (state.user?.role === 'student' && ['submitted','under_review','possible_match'].includes(report.status)
+        ? '<div class="d-flex justify-content-end mt-2"><button class="btn btn-sm btn-outline-success" data-action="edit-report" data-report="' + escapeHtml(report.id) + '">Hariri ripoti</button></div>' : '') + '</article>'; 
   }
 
   function memberMatchCard(match) {
@@ -411,11 +414,11 @@
         escapeHtml(claim.id) + '">Tuma jibu</button></div>' : '') + '</article>';
   }
 
-  async function renderReportForm() {
+  async function renderReportForm(reportToEdit = null) {
     const main = document.getElementById('main-content');
     const data = await api('/api/reports/categories');
     main.innerHTML = heading('Ripoti kitu', 'Jaza taarifa sahihi kadri unavyoweza. Taarifa za siri za umiliki zitaonekana kwa Officer pekee.') +
-      '<form id="report-form" class="panel" enctype="multipart/form-data"><div class="row g-3">' +
+      '<form id="report-form" class="panel" enctype="multipart/form-data"><input type="hidden" name="report_id" value="' + escapeHtml(reportToEdit?.id || '') + '"><div class="row g-3">' +
       '<div class="col-md-6"><label class="form-label" for="report-type">Aina ya ripoti</label><select class="form-select" id="report-type" name="report_type"><option value="lost">Nimepoteza kitu</option><option value="found">Nimepata kitu</option></select></div>' +
       '<div class="col-md-6"><label class="form-label" for="category-id">Aina ya kitu</label><select class="form-select" id="category-id" name="category_id" required><option value="">Chagua aina</option>' +
       data.categories.map((category) => '<option value="' + escapeHtml(category.id) + '">' + escapeHtml(category.name) + '</option>').join('') +
@@ -430,11 +433,21 @@
       '<div class="col-12"><label class="form-label" for="report-image">Picha za kitu (hiari)</label><input class="form-control" type="file" id="report-image" name="image" accept="image/jpeg,image/png,image/webp" multiple><div class="form-text">Unaweza kuchagua picha hadi 3. JPG, PNG au WEBP; kila picha isizidi MB 5. Epuka kuweka siri ya umiliki kwenye picha inayoonekana kwa wengine.</div><div id="report-image-feedback" class="form-text" aria-live="polite"></div></div>' +
       '<div class="col-12" id="ownership-field"><div class="secret-panel"><label class="form-label" for="ownership-clue">Siri ya kuthibitisha umiliki</label><textarea class="form-control" id="ownership-clue" name="ownership_clue" rows="2" maxlength="2000" placeholder="Mfano: alama ya ndani, sticker iliyofichika au kitu kilichomo ndani."></textarea><div class="small mt-2">Hii haitatangazwa kwenye ripoti. Officer pekee ndiye atakayeiona wakati wa uhakiki.</div></div></div>' +
       '<div class="col-12 d-none" id="custody-field"><label class="form-label" for="custody-location">Kitu kimehifadhiwa wapi?</label><input class="form-control" id="custody-location" name="custody_location" maxlength="180" placeholder="Mfano: Ofisi ya Lost & Found"></div>' +
-      '<div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" data-action="navigate" data-tab="reports">Ghairi</button><button type="submit" class="btn btn-success">Tuma ripoti</button></div></div></form>';
+      '<div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" data-action="navigate" data-tab="reports">Ghairi</button><button type="submit" class="btn btn-success">' + (reportToEdit ? 'Hifadhi mabadiliko' : 'Tuma ripoti') + '</button></div></div></form>';
     const now = new Date();
     const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
     document.getElementById('incident-date').value = localDate.toISOString().slice(0, 10);
     updateReportTypeFields();
+    if (reportToEdit) {
+      const form = document.getElementById('report-form');
+      ['category_id','item_name','incident_date','description','colour','brand_model','location','approximate_time','distinctive_features','custody_location'].forEach((name) => {
+        if (form.elements[name]) form.elements[name].value = reportToEdit[name] ?? '';
+      });
+      form.elements.report_type.value = reportToEdit.report_type;
+      form.elements.report_type.disabled = true;
+      form.querySelector('#ownership-clue').required = false;
+      form.querySelector('#ownership-clue').placeholder = 'Acha wazi ili kuhifadhi siri iliyopo, au weka siri mpya.';
+    }
   }
 
   function updateReportTypeFields() {
@@ -675,7 +688,12 @@
       const button = form.querySelector('button[type="submit"]');
       button.disabled = true; button.textContent = 'Inahifadhi...';
       try {
-        const data = await api('/api/reports', { method: 'POST', body });
+        const reportId = body.report_id;
+        delete body.report_id;
+        delete body.report_type;
+        const data = reportId
+          ? await api('/api/reports/' + encodeURIComponent(reportId), { method: 'PATCH', body })
+          : await api('/api/reports', { method: 'POST', body });
         if (images.length) {
           const failures = [];
           for (const image of images) {
@@ -686,16 +704,16 @@
             toast('Ripoti imehifadhiwa (' + data.reference_code + '). Picha ' +
               (images.length - failures.length) + '/' + images.length + ' zimepakiwa. ' + failures.join(' | '), 'error');
           } else {
-            toast('Ripoti na picha ' + images.length + ' zimepokelewa. Reference: ' + data.reference_code);
+            toast(reportId ? 'Ripoti imesasishwa; picha mpya zimeambatanishwa.' : 'Ripoti na picha ' + images.length + ' zimepokelewa. Reference: ' + data.reference_code);
           }
         } else {
-          toast('Ripoti imepokelewa. Reference: ' + data.reference_code);
+          toast(reportId ? 'Mabadiliko yamehifadhiwa na matching imefanyiwa tathmini upya.' : 'Ripoti imepokelewa. Reference: ' + data.reference_code);
         }
         state.cache = {};
         loadTab('reports');
       } catch (error) {
         toast(error.message, 'error');
-        button.disabled = false; button.textContent = 'Tuma ripoti';
+        button.disabled = false; button.textContent = reportId ? 'Hifadhi mabadiliko' : 'Tuma ripoti';
       }
       return;
     }
@@ -748,6 +766,11 @@
         toast('Jibu lako limetumwa kwa Officer.'); loadTab('claims'); return;
       }
       if (action === 'report-detail') { await showReportDetail(control.dataset.report); return; }
+      if (action === 'edit-report') {
+        const report = (state.cache.reports || []).find((item) => String(item.id) === String(control.dataset.report));
+        if (!report) { toast('Tafadhali fungua upya orodha ya ripoti.', 'error'); return; }
+        await renderReportForm(report); return;
+      }
       if (action === 'claim-detail') { await showClaimDetail(control.dataset.claim); return; }
       if (action === 'claim-decision') {
         const id = control.dataset.claim, status = control.dataset.status;
