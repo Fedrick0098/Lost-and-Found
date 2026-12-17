@@ -25,6 +25,7 @@ require_once __DIR__ . '/../src/Auth/AuthController.php';
 require_once __DIR__ . '/../src/Security/AuthGuard.php';
 require_once __DIR__ . '/../src/Admin/AdminController.php';
 require_once __DIR__ . '/../src/Security/SecretEncryption.php';
+require_once __DIR__ . '/../src/Matching/MatchingService.php';
 require_once __DIR__ . '/../src/Reports/ReportController.php';
 require_once __DIR__ . '/../src/Reports/ReportAttachmentController.php';
 require_once __DIR__ . '/../src/Officer/OfficerController.php';
