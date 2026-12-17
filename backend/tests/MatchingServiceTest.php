@@ -3,7 +3,14 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../src/Matching/MatchingService.php';
 
-use App\\Matching\\MatchingService;
+use App\Matching\MatchingService;
+
+function expect(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
 
 $lost = [
     'category_id' => 1,
@@ -32,21 +39,21 @@ $found = [
 ];
 
 $result = MatchingService::score($lost, $found);
-assert($result['score'] > 70.0, 'Similar reports should receive a strong score.');
-assert($result['score'] <= 100.0, 'Score must not exceed 100.');
-assert($result['reasons'] !== [], 'A possible match should include explanations.');
+expect($result['score'] > 70.0, 'Similar reports should receive a strong score.');
+expect($result['score'] <= 100.0, 'Score must not exceed 100.');
+expect($result['reasons'] !== [], 'A possible match should include explanations.');
 
 $otherCategory = $found;
 $otherCategory['category_id'] = 2;
 $rejected = MatchingService::score($lost, $otherCategory);
-assert($rejected['score'] === 0.0, 'Different categories must not match.');
+expect($rejected['score'] === 0.0, 'Different categories must not match.');
 
 $withoutSecret = $lost;
 unset($withoutSecret['ownership_clue']);
 $withoutSecretResult = MatchingService::score($withoutSecret, $found);
-assert(
+expect(
     $withoutSecretResult['score'] === $result['score'],
     'Ownership clues must not affect matching scores.'
 );
 
-echo "MatchingService tests passed.\\n";
+echo "MatchingService tests passed.\n";
