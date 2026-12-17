@@ -52,7 +52,7 @@ final class CommunicationController
                 'name' => $name,
                 'faculty' => $faculty !== '' ? $faculty : null,
             ]);
-        } catch (\\PDOException $exception) {
+        } catch (\PDOException $exception) {
             if ($exception->getCode() === '23000') {
                 self::error('Course code hii tayari ipo.');
             }
