@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Auth\AuthController;
 use App\Admin\AdminController;
 use App\Security\AuthGuard;
+use App\Security\RateLimiter;
 use App\Http\JsonResponse;
 use App\Http\Request;
 use App\Security\SessionManager;
@@ -23,6 +24,7 @@ require_once __DIR__ . '/../src/Http/Request.php';
 require_once __DIR__ . '/../src/Security/SessionManager.php';
 require_once __DIR__ . '/../src/Auth/AuthController.php';
 require_once __DIR__ . '/../src/Security/AuthGuard.php';
+require_once __DIR__ . '/../src/Security/RateLimiter.php';
 require_once __DIR__ . '/../src/Admin/AdminController.php';
 require_once __DIR__ . '/../src/Security/SecretEncryption.php';
 require_once __DIR__ . '/../src/Matching/MatchingService.php';
@@ -37,6 +39,35 @@ require_once __DIR__ . '/../src/Communications/CommunicationController.php';
 require_once __DIR__ . '/../src/Communications/WhatsAppShareMessage.php';
 require_once __DIR__ . '/../src/Matching/MemberMatchController.php';
 require_once __DIR__ . '/../src/Groups/PlatformGroupController.php';
+
+$applyRateLimit = static function (
+    PDO $pdo,
+    string $scope,
+    int $limit,
+    int $windowSeconds,
+    ?int $userId = null
+): void {
+    $remoteAddress = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    if (!is_string($remoteAddress) || $remoteAddress === '') {
+        $remoteAddress = 'unknown';
+    }
+
+    $identity = $remoteAddress . '|' . ($userId === null ? 'anonymous' : 'user:' . $userId);
+    $result = RateLimiter::consume($pdo, $scope, $identity, $limit, $windowSeconds);
+
+    if (!$result['allowed']) {
+        header('Retry-After: ' . $result['retry_after']);
+        JsonResponse::send([
+            'success' => false,
+            'message' => 'Umetuma maombi mengi kwa muda mfupi. Tafadhali subiri kisha ujaribu tena.',
+            'data' => [
+                'retry_after' => $result['retry_after'],
+                'limit' => $limit,
+                'window_seconds' => $windowSeconds,
+            ],
+        ], 429);
+    }
+};
 
 header('X-Content-Type-Options: nosniff');
 
@@ -144,6 +175,14 @@ if (isset($authRoutes[$path])) {
     try {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
+
+        if ($path === '/api/auth/register') {
+            $applyRateLimit($pdo, 'auth-register', 5, 3600);
+        }
+
+        if ($path === '/api/auth/login') {
+            $applyRateLimit($pdo, 'auth-login', 10, 900);
+        }
 
         if ($path === '/api/auth/register') {
             AuthController::register($pdo, Request::json());
@@ -268,6 +307,10 @@ if ($reportCategoriesRoute || $myReportsRoute || $createReportRoute) {
 
         $user = AuthGuard::requireRole($pdo, ['student', 'admin']);
 
+        if ($createReportRoute) {
+            $applyRateLimit($pdo, 'report-create', 20, 3600, (int) $user['id']);
+        }
+
         if ($myReportsRoute) {
             ReportController::mine($pdo, $user);
         }
@@ -300,6 +343,7 @@ if ($updateReportMatch) {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
         $user = AuthGuard::requireRole($pdo, ['student']);
+        $applyRateLimit($pdo, 'report-update', 30, 3600, (int) $user['id']);
         ReportController::update($pdo, (int) $updateReportMatches[1], Request::json(), $user);
     } catch (Throwable $exception) {
         error_log('Report update request failed: ' . $exception->getMessage());
@@ -325,6 +369,7 @@ if ($reportAttachmentUpload || $reportAttachmentView) {
         $pdo = require __DIR__ . '/../config/database.php';
         $user = AuthGuard::requireRole($pdo, ['student', 'admin']);
         if ($reportAttachmentUpload) {
+            $applyRateLimit($pdo, 'attachment-upload', 10, 3600, (int) $user['id']);
             ReportAttachmentController::upload($pdo, (int) $uploadAttachmentMatches[1], $user);
         }
         ReportAttachmentController::show(
@@ -369,6 +414,10 @@ if ($officerMatchesRoute || $officerMatchReview || $officerMatchDecision || $off
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
         $officer = AuthGuard::requireRole($pdo, ['admin']);
+
+        if ($method !== 'GET') {
+            $applyRateLimit($pdo, 'admin-report-match-write', 60, 3600, (int) $officer['id']);
+        }
 
         if ($officerMatchesRoute) {
             MatchController::index($pdo);
@@ -438,6 +487,12 @@ if ($claimsMineRoute || $claimsCreateRoute || $claimResponseMatch) {
         $pdo = require __DIR__ . '/../config/database.php';
         $user = AuthGuard::requireRole($pdo, ['student', 'admin']);
 
+        if ($claimsCreateRoute) {
+            $applyRateLimit($pdo, 'claim-create', 5, 3600, (int) $user['id']);
+        } elseif ($claimResponseMatch) {
+            $applyRateLimit($pdo, 'claim-response', 10, 3600, (int) $user['id']);
+        }
+
         if ($claimsMineRoute) {
             ClaimController::mine($pdo, (int) $user['id']);
         }
@@ -490,6 +545,10 @@ if ($officerClaimsRoute || $officerClaimShow || $officerClaimDecision || $office
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
         $officer = AuthGuard::requireRole($pdo, ['admin']);
+
+        if ($method !== 'GET') {
+            $applyRateLimit($pdo, 'admin-claim-write', 60, 3600, (int) $officer['id']);
+        }
 
         if ($officerClaimsRoute) {
             OfficerClaimController::index($pdo);
@@ -553,6 +612,9 @@ if ($whatsappGroupsRoute || $whatsappGroupDelete || $whatsappReportsRoute || $wh
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
         $admin = AuthGuard::requireRole($pdo, ['admin']);
+        if ($method !== 'GET') {
+            $applyRateLimit($pdo, 'admin-communications-write', 60, 3600, (int) $admin['id']);
+        }
 
         if ($whatsappGroupsRoute && $method === 'GET') {
             CommunicationController::whatsappGroups($pdo);
@@ -607,7 +669,10 @@ if ($adminPlatformGroupsRoute || $adminPlatformGroupDelete || $adminPlatformGrou
     try {
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
-        AuthGuard::requireRole($pdo, ['admin']);
+        $admin = AuthGuard::requireRole($pdo, ['admin']);
+        if ($method !== 'GET') {
+            $applyRateLimit($pdo, 'admin-groups-write', 60, 3600, (int) $admin['id']);
+        }
         if ($adminPlatformGroupsRoute && $method === 'GET') {
             PlatformGroupController::index($pdo, ['role' => 'admin']);
         } elseif ($adminPlatformGroupsRoute && $method === 'POST') {
@@ -662,7 +727,8 @@ if ($coursesRoute) {
         if ($method === 'GET') {
             CommunicationController::courses($pdo);
         }
-        AuthGuard::requireRole($pdo, ['admin']);
+        $admin = AuthGuard::requireRole($pdo, ['admin']);
+        $applyRateLimit($pdo, 'admin-courses-write', 30, 3600, (int) $admin['id']);
         CommunicationController::createCourse($pdo, Request::json());
     } catch (Throwable $exception) {
         error_log('Course request failed: ' . $exception->getMessage());
@@ -687,6 +753,7 @@ if ($announcementsRoute) {
             CommunicationController::announcements($pdo, $user);
         }
         $admin = AuthGuard::requireRole($pdo, ['admin']);
+        $applyRateLimit($pdo, 'admin-announcements-write', 30, 3600, (int) $admin['id']);
         CommunicationController::createAnnouncement($pdo, (int) $admin['id'], Request::json());
     } catch (Throwable $exception) {
         error_log('Announcement request failed: ' . $exception->getMessage());
@@ -720,6 +787,9 @@ if ($notificationsRoute || $notificationsReadAllRoute || $notificationReadMatch)
         /** @var PDO $pdo */
         $pdo = require __DIR__ . '/../config/database.php';
         $user = AuthGuard::requireRole($pdo, ['student', 'admin']);
+        if ($method !== 'GET') {
+            $applyRateLimit($pdo, 'notification-write', 60, 3600, (int) $user['id']);
+        }
 
         if ($notificationsRoute) {
             NotificationController::index($pdo, (int) $user['id']);
