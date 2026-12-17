@@ -49,7 +49,7 @@ final class ClaimController
             }
 
             if (!in_array($match['review_status'], ['suggested', 'officer_review'], true)
-                || in_array($match['lost_status'], ['claim_pending', 'returned', 'rejected', 'archived'], true)
+                || in_array($match['lost_status'], ['claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived'], true)
                 || in_array($match['found_status'], ['claim_pending', 'returned', 'rejected', 'archived'], true)) {
                 $pdo->rollBack();
                 JsonResponse::send([
