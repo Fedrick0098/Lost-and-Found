@@ -20,7 +20,7 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 
 ### Mobile application form
 
-The mobile manifestation in this MVP is the installable PWA served by the same web application. It provides an app-like launch experience and caches the application shell. It is not a native Android APK or Play Store application, and authenticated reporting, matching, notifications, and case updates still require a network connection to the PHP API and MySQL database. Native mobile applications remain outside the first MVP.
+The mobile manifestation in this MVP is the installable PWA served by the same web application. It provides an app-like launch experience and caches the application shell. It is not a native Android APK or Play Store application, and authenticated reporting, matching, notifications, and case updates still require a network connection to the PHP API and MySQL database. A native Android application is a planned follow-up deliverable. It will reuse this PHP API and MySQL database; it is not implemented yet.
 - Keep the architecture modular and avoid unnecessary microservices or unrelated features.
 
 ## Initial setup
@@ -30,7 +30,7 @@ The mobile manifestation in this MVP is the installable PWA served by the same w
 3. Copy `backend/config/database.example.php` to `backend/config/local.php` and adjust the database credentials.
 4. The PHP application uses PDO. Ensure the `pdo_mysql` extension is enabled.
 
-The initial database schema is a foundation. For an existing database, apply any missing earlier migrations first. Then run `database/migrations/004_consolidate_officer_into_admin.sql` once to move existing Officer accounts into Admin, followed by `database/migrations/005_create_whatsapp_share_logs.sql` for share history and `database/migrations/006_create_whatsapp_groups.sql` for the optional WhatsApp group directory and `database/migrations/007_create_platform_groups.sql` for centralized in-app groups, then `database/migrations/008_create_platform_group_member_exclusions.sql` for persistent Admin removals from automatic group membership; do not re-import the full schema. Fresh databases created from the updated `database/schema.sql` already include the WhatsApp directory, share-history tables, and internal platform groups and membership exclusions, and have only Student and Admin roles. The Admin WhatsApp workspace prepares public-safe messages, opens WhatsApp for manual group selection, and records the group name when an Admin confirms sharing. It does not send messages automatically or verify WhatsApp delivery. Admins can register and remove group entries in the system; this does not create or delete the actual WhatsApp groups. Removing an entry leaves historical share records intact.
+The initial database schema is a foundation. For an existing database, apply any missing earlier migrations first. Then run `database/migrations/004_consolidate_officer_into_admin.sql` once to move existing Officer accounts into Admin, followed by `database/migrations/005_create_whatsapp_share_logs.sql` for share history and `database/migrations/006_create_whatsapp_groups.sql` for the optional WhatsApp group directory and `database/migrations/007_create_platform_groups.sql` for centralized in-app groups, then `database/migrations/008_create_platform_group_member_exclusions.sql` for persistent Admin removals from automatic group membership, `database/migrations/009_create_rate_limit_buckets.sql` for API rate limiting, and `database/migrations/010_create_system_settings.sql` for Admin-managed Matching Engine settings; do not re-import the full schema. Fresh databases created from the updated `database/schema.sql` already include the WhatsApp directory, share-history tables, internal platform groups and membership exclusions, rate-limit buckets, and system settings, and have only Student and Admin roles. The Admin WhatsApp workspace prepares public-safe messages, opens WhatsApp for manual group selection, and records the group name when an Admin confirms sharing. It does not send messages automatically or verify WhatsApp delivery. Admins can register and remove group entries in the system; this does not create or delete the actual WhatsApp groups. Removing an entry leaves historical share records intact.
 
 
 ## Centralized in-app groups
@@ -119,8 +119,10 @@ Administrator API routes:
 - `GET /api/admin/users/pending` — lists accounts awaiting approval.
 - `PATCH /api/admin/users/{id}/status` — accepts JSON `{"account_status":"active"}` or `{"account_status":"suspended"}`.
 - `PATCH /api/admin/users/{id}/role` — is retained for compatibility and accepts `student` only. Administrator roles cannot be granted through this endpoint.
+- `GET /api/admin/settings/matching` — returns the active Matching Engine thresholds and scoring weights.
+- `PATCH /api/admin/settings/matching` — updates the matching configuration. The minimum score is 0–100, candidate window 1–365 days, candidate limit 1–500, and all scoring weights must total exactly 100%.
 
-Both routes require an authenticated active administrator. The PATCH request also requires the session CSRF token in `X-CSRF-Token`. Account status changes and their audit records are written in one database transaction. The final active administrator cannot be suspended through this endpoint.
+Both routes require an authenticated active administrator. The PATCH request also requires the session CSRF token in `X-CSRF-Token`. Account status changes and their audit records are written in one database transaction. The final active administrator cannot be suspended through this endpoint. Matching settings are also Admin-only; updates require CSRF, are validated server-side, and are recorded in the Admin activity log. Matching defaults remain available until the Admin saves a custom configuration.
 
 
 ## Lost and Found Reports API
