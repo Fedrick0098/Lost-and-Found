@@ -333,6 +333,18 @@
       escapeHtml(value) + '</div></div></div>';
   }
 
+  function reportAttachmentMarkup(report) {
+    let attachments = report.attachments || [];
+    if (typeof attachments === 'string') {
+      try { attachments = JSON.parse(attachments); } catch (error) { attachments = []; }
+    }
+    if (!Array.isArray(attachments) || attachments.length === 0) return '';
+    return '<div class="report-attachments">' + attachments.map((attachment) =>
+      '<img class="report-thumbnail" loading="lazy" alt="Picha ya kitu kilichoripotiwa" src="/api/reports/' +
+      encodeURIComponent(report.id) + '/attachments/' + encodeURIComponent(attachment.id) + '">'
+    ).join('') + '</div>';
+  }
+
   function reportCard(report) {
     return '<article class="data-card"><div class="data-card-head"><div><h3>' + escapeHtml(report.item_name) +
       '</h3><div class="data-meta">' + escapeHtml(report.reference_code) + ' · ' + escapeHtml(report.category || '') +
