@@ -62,11 +62,11 @@ try {
   check('KISW language switch restores the Kiswahili landing page',
     await mobile.locator('[data-language-choice="sw"]').getAttribute('aria-pressed') === 'true');
 
-  await mobile.getByRole('button', { name: 'Dark', exact: true }).click();
+  await mobile.locator('[data-theme-choice="dark"]').click();
   check('landing theme switch changes the document theme', await mobile.locator('body').getAttribute('data-theme') === 'dark');
   await mobile.reload({ waitUntil: 'domcontentloaded' });
   check('selected theme persists after page reload', await mobile.locator('body').getAttribute('data-theme') === 'dark');
-  await mobile.getByRole('button', { name: 'Campus', exact: true }).click();
+  await mobile.locator('[data-theme-choice="campus"]').click();
   check('Campus theme can be selected', await mobile.locator('body').getAttribute('data-theme') === 'campus');
 
   await signIn(mobile, fixture.lost, 'Student');
@@ -96,7 +96,7 @@ try {
   check('Admin can open Matching Engine configuration',
     await adminPage.locator('#matching-settings-form').isVisible() &&
     await adminPage.locator('#matching-weight-item_name').inputValue() === '20');
-  await adminPage.getByRole('button', { name: 'Dark', exact: true }).click();
+  await adminPage.locator('[data-theme-choice="dark"]').click();
   check('signed-in Admin can switch theme', await adminPage.locator('body').getAttribute('data-theme') === 'dark');
 
   process.stdout.write(`Browser smoke E2E passed: ${checks.length} checks.\n`);
