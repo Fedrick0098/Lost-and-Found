@@ -29,7 +29,9 @@ final class AuthController
         $password = $input['password'] ?? '';
         $phone = trim((string) ($input['phone'] ?? ''));
 
-        if (mb_strlen($fullName) < 2 || mb_strlen($fullName) > 150) {
+        $nameLength = function_exists('mb_strlen') ? mb_strlen($fullName, 'UTF-8') : strlen($fullName);
+
+        if ($nameLength < 2 || $nameLength > 150) {
             JsonResponse::send([
                 'success' => false,
                 'message' => 'Jina kamili linapaswa kuwa na herufi 2 hadi 150.',
