@@ -92,6 +92,13 @@ final class PlatformGroupController
                    AND (:course_id IS NULL OR u.course_id = :course_filter)"
             );
             $members->execute(['group_id' => $groupId, 'course_id' => $courseId, 'course_filter' => $courseId]);
+
+            // Newly created groups receive links to all existing non-archived reports.
+            $feed = $pdo->prepare(
+                "INSERT IGNORE INTO platform_group_reports (group_id, report_id)
+                 SELECT :group_id, id FROM reports WHERE status <> 'archived'"
+            );
+            $feed->execute(['group_id' => $groupId]);
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
@@ -170,14 +177,11 @@ final class PlatformGroupController
              WHERE g.is_active = 1
                AND u.account_status = 'active'
                AND r.name = 'student'
-               AND (g.course_id IS NULL OR g.course_id = :course_id)
-               AND (:user_course IS NULL OR g.course_id IS NULL OR g.course_id = :course_filter)"
+               AND (g.course_id IS NULL OR g.course_id = :course_id)"
         );
         $statement->execute([
             'user_id' => $userId,
             'course_id' => $courseId,
-            'user_course' => $courseId,
-            'course_filter' => $courseId,
         ]);
     }
 
