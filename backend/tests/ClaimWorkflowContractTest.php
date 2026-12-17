@@ -30,6 +30,7 @@ $studentClaims = $read('src/Claims/ClaimController.php');
 $adminClaims = $read('src/Officer/OfficerClaimController.php');
 $memberMatches = $read('src/Matching/MemberMatchController.php');
 $notifications = $read('src/Notifications/NotificationController.php');
+$attachments = $read('src/Reports/ReportAttachmentController.php');
 
 $adminRouteGuard = <<<'SOURCE'
 $officer = AuthGuard::requireRole($pdo, ['admin']);
@@ -74,6 +75,12 @@ expectContract(
         && !str_contains($memberMatches, 'ownership_clue'),
     'Student match responses must not expose custody details or private ownership clues.'
 );
+expectContract(
+    str_contains($attachments, "$user['role'] !== 'admin'")
+        && !str_contains($attachments, "$user['role'] !== 'officer'"),
+    'Admin users must be able to inspect report attachments during ownership verification.'
+);
+
 expectContract(
     str_contains($notifications, 'WHERE user_id = :user_id')
         && str_contains($notifications, 'WHERE id = :notification_id AND user_id = :user_id'),
