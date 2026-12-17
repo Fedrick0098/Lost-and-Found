@@ -86,7 +86,7 @@ These are the remaining items that must not be described as completed:
 1. **University structure is only partially normalized.** The schema has a `courses` table with a text `faculty` field, but it does not yet model campuses, faculties and programmes as separate related entities. Internal groups currently target a course or the university.
 2. **Matching configuration is hard-coded.** Candidate window, candidate limit, minimum score and scoring weights are constants in MatchingService. The document asks for a configurable scoring mechanism; configuration through a safe settings layer is still needed.
 3. **Rate limiting is not yet implemented.** The security section explicitly requires rate limiting for sensitive operations such as authentication and claim/report actions.
-4. **No database-backed integration suite yet.** Current CI validates PHP syntax, Matching Engine unit tests, WhatsApp privacy tests, static claim/security contracts, JavaScript syntax and the local Bootstrap version. It does not prove complete MySQL workflow transitions.
+4. **Database-backed integration coverage is now present but bounded.** CI loads the canonical schema into a disposable MySQL 8 service, runs the production MatchingService against MySQL, and checks persisted match notifications, claim states, Student response, Admin approval, handover records and final report states. The claim lifecycle portion verifies database persistence contracts; it does not invoke every HTTP controller or prove session/CSRF behavior end-to-end.
 5. **No full browser end-to-end suite yet.** The CI does not currently prove every visible button, mobile navigation, file upload, theme switching or Student/Admin journeys in a real browser.
 6. **Backup and restore are not automated or tested.** Private attachment storage and encryption-key backup requirements are documented, but a repeatable backup/restore workflow still needs implementation and verification.
 7. **SMS is not integrated.** In-app notifications are implemented; SMS remains optional and requires a legitimate provider/API with confirmed cost and access.
@@ -102,11 +102,12 @@ These are the remaining items that must not be described as completed:
 - Kept the existing modular structure, database model and route compatibility; no modules were deleted or rewritten.
 - Removed the redundant legacy `officer` role from five general API route allowlists. `AuthGuard` remains responsible for normalizing any legacy Officer account to Admin, so the two-role model is explicit at route boundaries.
 - Extended the claim/security contract test to assert the two-role allowlist rule and legacy-role normalization.
+- Added `backend/tests/MySqlWorkflowIntegrationTest.php` and a MySQL 8 CI service. The test loads the canonical schema, calls the production MatchingService, and verifies persisted notifications, claim lifecycle states and handover results.
 
 ## 6. Recommended next implementation order
 
 1. Finish a route-by-route authorization and privacy audit, including all report, attachment, match, claim, notification and group endpoints.
-2. Add MySQL integration tests for registration, report creation, matching, claim decisions, more-information responses and handover transactions.
+2. Extend MySQL integration coverage to invoke the real HTTP/controller workflow for registration, report creation, claim decisions, more-information responses and handover, including rollback and authorization failures.
 3. Add browser end-to-end tests for Student and Admin flows, including mobile viewport and every visible action.
 4. Implement rate limiting for authentication and sensitive state-changing endpoints.
 5. Decide and implement the normalized RUCU hierarchy (faculty, programme, course and campus) without breaking existing course/group data.
