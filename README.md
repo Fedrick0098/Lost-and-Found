@@ -17,6 +17,10 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 - The server enforces role permissions; frontend hiding is not a security boundary.
 - External messaging outages must not interrupt reporting or matching.
 - Deliver the web platform as an installable Progressive Web App (PWA) for supported mobile devices, without requiring paid app-store services.
+
+### Mobile application form
+
+The mobile manifestation in this MVP is the installable PWA served by the same web application. It provides an app-like launch experience and caches the application shell. It is not a native Android APK or Play Store application, and authenticated reporting, matching, notifications, and case updates still require a network connection to the PHP API and MySQL database. Native mobile applications remain outside the first MVP.
 - Keep the architecture modular and avoid unnecessary microservices or unrelated features.
 
 ## Initial setup
@@ -212,4 +216,4 @@ All routes below require the `admin` role despite the historical `/api/officer/`
 - `GET /api/officer/reports/{id}` — opens one report and its confidential ownership clue. This endpoint is restricted to active Admins and is not available to Students.
 - `PATCH /api/officer/reports/{id}/status` — updates a report's review status and records the change in case activity history. Requires the CSRF header.
 
-The Officer report-status endpoint supports review states such as `under_review`, `possible_match`, and `verification_required`. It deliberately does not allow this endpoint to set `approved_for_handover` or `returned`; claim approval and actual handover are handled only through the dedicated claim workflow. A status transition must follow the allowed transition map in the backend.
+The Admin report-status endpoint supports review states such as `under_review`, `possible_match`, and `verification_required`. It deliberately does not allow this endpoint to set `approved_for_handover` or `returned`; claim approval and actual handover are handled only through the dedicated claim workflow. A status transition must follow the allowed transition map in the backend.
