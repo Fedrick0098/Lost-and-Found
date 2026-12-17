@@ -350,7 +350,7 @@
       '</h3><div class="data-meta">' + escapeHtml(report.reference_code) + ' · ' + escapeHtml(report.category || '') +
       ' · ' + (report.report_type === 'lost' ? 'Kilichopotea' : 'Kilichopatikana') + '</div></div>' +
       pill(report.status) + '</div><div class="data-description">' + escapeHtml(report.description) +
-      '</div><div class="data-meta">Mahali: ' + escapeHtml(report.location) + ' · Tarehe: ' +
+      '</div>' + reportAttachmentMarkup(report) + '<div class="data-meta">Mahali: ' + escapeHtml(report.location) + ' · Tarehe: ' +
       escapeHtml(report.incident_date) + '</div></article>';
   }
 
