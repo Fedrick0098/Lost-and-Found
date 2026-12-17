@@ -87,7 +87,7 @@ final class ClaimController
             $claimId = (int) $pdo->lastInsertId();
 
             $pdo->prepare(
-                "UPDATE matches SET review_status = 'officer_review' WHERE id = :match_id"
+                "UPDATE matches SET review_status = 'claim_opened' WHERE id = :match_id"
             )->execute(['match_id' => $matchId]);
 
             $pdo->prepare(
