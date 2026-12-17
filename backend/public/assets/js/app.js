@@ -559,7 +559,9 @@
       '<div class="data-meta mt-2">Lost: ' + escapeHtml(match.lost_location) + ' · Found: ' +
       escapeHtml(match.found_location) + '</div><div class="reason-list">' +
       reasons.map((reason) => '<span class="reason-chip">' + escapeHtml(typeof reason === 'string' ? reason : (reason.label || reason.reason || 'Kigezo kinafanana')) + '</span>').join('') +
-      '</div><div class="data-meta mt-2">' + matchConfidenceLabel(match.score) + '</div><div class="mt-3">' + pill(match.review_status) + '</div></article>';
+      '</div><div class="data-meta mt-2">' + matchConfidenceLabel(match.score) + '</div><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">' + pill(match.review_status) +
+      (match.review_status === 'suggested' ? '<button class="btn btn-sm btn-success" data-action="review-match" data-match="' + escapeHtml(match.id) + '">Anza ukaguzi</button>' : '<span class="small text-success">Ukaguzi umeanza</span>') +
+      '</div></article>';
   }
 
   function officerClaimCard(claim) {
@@ -1179,6 +1181,16 @@
           method: 'POST', body: { notes: notes || null }
         });
         toast('Makabidhiano yamehifadhiwa.'); loadTab('claims'); return;
+      }
+      if (action === 'review-match') {
+        if (!window.confirm('Unataka kuweka match hii kwenye ukaguzi wa msimamizi?')) return;
+        await api('/api/officer/matches/' + encodeURIComponent(control.dataset.match) + '/review', {
+          method: 'PATCH',
+          body: {}
+        });
+        toast('Match imewekwa kwenye ukaguzi. Mwanafunzi amearifiwa.');
+        await loadTab('matches');
+        return;
       }
       if (action === 'open-match-notification') {
         if (control.dataset.notification) {
