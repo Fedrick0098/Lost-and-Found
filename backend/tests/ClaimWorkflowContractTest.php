@@ -29,6 +29,7 @@ $routes = $read('public/index.php');
 $studentClaims = $read('src/Claims/ClaimController.php');
 $adminClaims = $read('src/Officer/OfficerClaimController.php');
 $memberMatches = $read('src/Matching/MemberMatchController.php');
+$memberReports = $read('src/Reports/ReportController.php');
 $notifications = $read('src/Notifications/NotificationController.php');
 $attachments = $read('src/Reports/ReportAttachmentController.php');
 $authGuard = $read('src/Security/AuthGuard.php');
@@ -104,6 +105,18 @@ expectContract(
     !str_contains($memberMatches, 'custody_location')
         && !str_contains($memberMatches, 'ownership_clue'),
     'Student match responses must not expose custody details or private ownership clues.'
+);
+
+$memberReportsMethodStart = strpos($memberReports, 'public static function mine');
+$memberReportsMethodEnd = strpos($memberReports, 'private static function stringValue', $memberReportsMethodStart ?: 0);
+$memberReportsMethod = $memberReportsMethodStart === false
+    ? ''
+    : substr($memberReports, $memberReportsMethodStart, $memberReportsMethodEnd === false
+        ? null
+        : $memberReportsMethodEnd - $memberReportsMethodStart);
+expectContract(
+    $memberReportsMethod !== '' && !str_contains($memberReportsMethod, 'custody_location'),
+    'Student report listings must not expose private found-item custody locations.'
 );
 $adminAttachmentGuard = <<<'SOURCE'
 $user['role'] !== 'admin'
