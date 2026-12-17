@@ -13,10 +13,10 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 ## Project principles
 
 - A possible match is not proof of ownership.
-- Only authorized officers may access confidential ownership clues.
+- Only Admin accounts may access confidential ownership clues and perform case verification.
 - The server enforces role permissions; frontend hiding is not a security boundary.
 - External messaging outages must not interrupt reporting or matching.
-- Build the core responsive web workflow before considering native mobile applications.
+- Deliver the web platform as an installable Progressive Web App (PWA) for supported mobile devices, without requiring paid app-store services.
 - Keep the architecture modular and avoid unnecessary microservices or unrelated features.
 
 ## Initial setup
@@ -26,7 +26,7 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 3. Copy `backend/config/database.example.php` to `backend/config/local.php` and adjust the database credentials.
 4. The PHP application uses PDO. Ensure the `pdo_mysql` extension is enabled.
 
-The initial database schema is a foundation; application modules and API endpoints will be added incrementally. For an existing database, run `database/migrations/001_create_admin_activity_logs.sql` and `database/migrations/002_seed_item_categories.sql` once if those changes are not already applied; do not re-import the full schema.
+The initial database schema is a foundation. For an existing database, apply any missing earlier migrations first. Then run `database/migrations/004_consolidate_officer_into_admin.sql` once to move existing Officer accounts into Admin; do not re-import the full schema. Fresh databases created from the updated schema have only Student and Admin roles.
 
 ## Running the web application locally
 
@@ -60,8 +60,8 @@ This endpoint is a connectivity check only; it does not replace application-leve
 4. The matching engine compares relevant non-secret attributes and ranks possible matches.
 5. The system notifies relevant users.
 6. A claimant submits an ownership claim.
-7. An authorized officer reviews the case and confidential evidence.
-8. The officer records the decision and actual handover before the case is closed.
+7. An Admin reviews the case and confidential evidence.
+8. The Admin records the decision and actual handover before the case is closed.
 
 ## Security note
 
@@ -85,7 +85,7 @@ Send the returned token in the \`X-CSRF-Token\` header for registration, login, 
 
 The session cookie is HttpOnly and SameSite=Lax. HTTPS is detected directly; when TLS terminates at a trusted reverse proxy, set \`APP_FORCE_SECURE_COOKIES=true\` in the application environment. Do not enable cross-origin credential access without a deliberate CORS and CSRF review.
 
-Account approval and officer/admin account provisioning are separate privileged workflows and are not exposed by public registration.
+Account approval is performed by an existing Admin. Public registration creates Student accounts only; Admin accounts are provisioned through the CLI.
 
 ## Administrator setup
 
@@ -103,7 +103,7 @@ Administrator API routes:
 
 - `GET /api/admin/users/pending` — lists accounts awaiting approval.
 - `PATCH /api/admin/users/{id}/status` — accepts JSON `{"account_status":"active"}` or `{"account_status":"suspended"}`.
-- `PATCH /api/admin/users/{id}/role` — assigns `student` or `officer` to an active account. Administrator roles cannot be granted through this endpoint.
+- `PATCH /api/admin/users/{id}/role` — is retained for compatibility and accepts `student` only. Administrator roles cannot be granted through this endpoint.
 
 Both routes require an authenticated active administrator. The PATCH request also requires the session CSRF token in `X-CSRF-Token`. Account status changes and their audit records are written in one database transaction. The final active administrator cannot be suspended through this endpoint.
 
