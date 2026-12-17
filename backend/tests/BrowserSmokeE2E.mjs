@@ -106,8 +106,8 @@ try {
   await adminPage.getByRole('button', { name: 'Rudi kwenye groups' }).click();
   await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
   const removableGroup = adminPage.locator('.data-card').filter({ has: adminPage.getByRole('heading', { name: browserGroupName }) });
-  await removableGroup.locator('[data-action="delete-platform-group"]').click();
   adminPage.once('dialog', (dialog) => dialog.accept());
+  await removableGroup.locator('[data-action="delete-platform-group"]').click();
   await adminPage.getByRole('heading', { name: 'Centralized Groups Management' }).waitFor();
   await adminPage.waitForFunction((name) =>
     ![...document.querySelectorAll('.data-card h3')].some((heading) => heading.textContent === name), browserGroupName);
