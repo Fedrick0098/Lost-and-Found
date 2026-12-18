@@ -73,6 +73,50 @@ class ApiClient(baseUrl: String) {
         return request("POST", "/api/claims", body, csrfToken ?: getCsrfToken())
     }
 
+    fun uploadReportAttachment(reportId: Int, bytes: ByteArray, mimeType: String, fileName: String): JSONObject {
+        require(reportId > 0) { "Namba ya ripoti si sahihi." }
+        require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "Picha lazima iwe chini ya MB 5." }
+        require(mimeType in setOf("image/jpeg", "image/png", "image/webp")) { "Tumia JPG, PNG au WEBP." }
+        require(root.startsWith("https://") || root.startsWith("http://10.0.2.2") ||
+            root.startsWith("http://localhost") || root.startsWith("http://127.0.0.1")) {
+            "Tumia HTTPS. HTTP inaruhusiwa kwa localhost wakati wa majaribio pekee."
+        }
+        val token = csrfToken ?: getCsrfToken()
+        val boundary = "----RUCU${java.util.UUID.randomUUID().toString().replace("-", "")}"
+        val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "picha" }
+        val connection = (URL("$root/api/reports/$reportId/attachments").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            doOutput = true
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            setRequestProperty("X-CSRF-Token", token)
+        }
+        try {
+            connection.outputStream.use { output ->
+                output.write("--$boundary\r\n".toByteArray())
+                output.write("Content-Disposition: form-data; name=\\"image\\"; filename=\\"$safeName\\"\r\n".toByteArray())
+                output.write("Content-Type: $mimeType\r\n\r\n".toByteArray())
+                output.write(bytes)
+                output.write("\r\n--$boundary--\r\n".toByteArray())
+            }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val payload = try { JSONObject(raw) } catch (_: Exception) {
+                throw IllegalStateException("Server imerudisha majibu yasiyo sahihi (HTTP $status).")
+            }
+            if (status !in 200..299 || !payload.optBoolean("success", false)) {
+                if (status == 419) csrfToken = null
+                throw IllegalStateException(payload.optString("message", "Picha haikupakiwa (HTTP $status)."))
+            }
+            return payload.optJSONObject("data") ?: JSONObject()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun createReport(body: JSONObject): JSONObject {
         val token = csrfToken ?: getCsrfToken()
         return request("POST", "/api/reports", body, token)
