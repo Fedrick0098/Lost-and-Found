@@ -8,6 +8,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
+import android.widget.ArrayAdapter
 import android.widget.TextView
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -78,6 +80,9 @@ class MainActivity : Activity() {
         root.addView(label(if (role == "admin") "ADMIN" else "STUDENT", 12, true))
         status = label("", 13); root.addView(status)
         root.addView(button(if (swahili) "Ripoti zangu" else "My reports") { loadReports(role) })
+        if (role == "student") {
+            root.addView(button(if (swahili) "Ripoti kitu" else "Create a report") { showReportForm() })
+        }
         root.addView(button("Possible matches") { loadMatches(role) })
         root.addView(button(if (swahili) "Toka" else "Sign out") {
             busy(true)
@@ -129,6 +134,88 @@ class MainActivity : Activity() {
         }
         status = label("", 13); root.addView(status)
         setContentView(wrap(root))
+    }
+
+    private fun showReportForm() {
+        busy(true)
+        runApi({ api!!.loadCategories() }) { categories ->
+            if (categories.isEmpty()) {
+                status.text = if (swahili) "Aina za vitu hazijapatikana." else "No item categories are available."
+                return@runApi
+            }
+            root = page()
+            addBrand(root)
+            root.addView(label(if (swahili) "Wasilisha ripoti mpya" else "Create a report", 23, true))
+
+            val reportType = Spinner(this)
+            val typeLabels = listOf(
+                if (swahili) "Nimepoteza kitu" else "I lost an item",
+                if (swahili) "Nimepata kitu" else "I found an item"
+            )
+            reportType.adapter = spinnerAdapter(typeLabels)
+            val category = Spinner(this)
+            category.adapter = spinnerAdapter(categories.map { it.optString("name") })
+
+            val itemName = field(if (swahili) "Jina la kitu" else "Item name")
+            val description = multilineField(if (swahili) "Maelezo ya kitu" else "Item description")
+            val incidentDate = field("Tarehe (YYYY-MM-DD)")
+            val location = field(if (swahili) "Mahali kilipopotea/kupatikana" else "Incident location")
+            val colour = field(if (swahili) "Rangi (hiari)" else "Colour (optional)")
+            val brand = field(if (swahili) "Brand/model (hiari)" else "Brand/model (optional)")
+            val clue = multilineField(if (swahili) "Siri ya umiliki (kwa ripoti ya kilichopotea)" else "Private ownership clue (lost items)")
+            val custody = field(if (swahili) "Mahali kitu kilipohifadhiwa (kwa kilichopatikana)" else "Custody location (found items)")
+
+            listOf(
+                reportType, category, itemName, description, incidentDate,
+                location, colour, brand, clue, custody
+            ).forEach { root.addView(it) }
+
+            status = label("", 13)
+            root.addView(status)
+            root.addView(button(if (swahili) "Tuma ripoti" else "Submit report") {
+                val isLost = reportType.selectedItemPosition == 0
+                if (itemName.text.length < 2 || description.text.length < 5 ||
+                    incidentDate.text.isBlank() || location.text.length < 2 ||
+                    (isLost && clue.text.isBlank()) || (!isLost && custody.text.isBlank())) {
+                    status.text = if (swahili) "Jaza taarifa zote zinazohitajika." else "Complete all required fields."
+                    return@button
+                }
+                val body = JSONObject()
+                    .put("report_type", if (isLost) "lost" else "found")
+                    .put("category_id", categories[category.selectedItemPosition].optInt("id"))
+                    .put("item_name", itemName.text.toString().trim())
+                    .put("description", description.text.toString().trim())
+                    .put("incident_date", incidentDate.text.toString().trim())
+                    .put("location", location.text.toString().trim())
+                    .put("colour", colour.text.toString().trim())
+                    .put("brand_model", brand.text.toString().trim())
+                    .put("ownership_clue", if (isLost) clue.text.toString().trim() else "")
+                    .put("custody_location", if (!isLost) custody.text.toString().trim() else "")
+                busy(true)
+                runApi({ api!!.createReport(body) }) { result ->
+                    val reference = result.optString("reference_code")
+                    status.text = if (swahili) "Ripoti imepokelewa. Namba: $reference" else "Report submitted. Reference: $reference"
+                    root.addView(button(if (swahili) "Rudi kwenye ripoti" else "Back to reports") { loadReports("student") })
+                }
+            })
+            root.addView(button(if (swahili) "Ghairi" else "Cancel") { showDashboard() })
+            setContentView(wrap(root))
+            busy(false)
+        }
+    }
+
+    private fun spinnerAdapter(values: List<String>) = ArrayAdapter(
+        this, android.R.layout.simple_spinner_item, values
+    ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+
+    private fun multilineField(hintText: String) = EditText(this).apply {
+        hint = hintText
+        textSize = 16f
+        minLines = 3
+        maxLines = 5
+        gravity = android.view.Gravity.TOP
+        inputType = 1 or 0x00020000
+        setPadding(14, 12, 14, 12)
     }
 
     private fun <T : Any> runApi(task: () -> T, success: (T) -> Unit) {
