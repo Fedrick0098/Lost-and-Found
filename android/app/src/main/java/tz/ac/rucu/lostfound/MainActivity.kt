@@ -108,9 +108,61 @@ class MainActivity : Activity() {
 
     private fun loadMatches(role: String) {
         busy(true)
-        runApi({ if (role == "admin") api!!.loadAdminMatches() else api!!.loadStudentMatches() }) {
-            showItems(if (swahili) "Ulinganifu wa vitu" else "Possible matches", it)
+        runApi({ if (role == "admin") api!!.loadAdminMatches() else api!!.loadStudentMatches() }) { matches ->
+            if (role == "admin") {
+                showItems(if (swahili) "Ulinganifu wa vitu" else "Possible matches", matches)
+            } else {
+                showStudentMatches(matches)
+            }
         }
+    }
+
+    private fun showStudentMatches(matches: List<JSONObject>) {
+        root = page(); addBrand(root)
+        root.addView(label(if (swahili) "Vitu vinavyoweza kufanana" else "Possible item matches", 23, true))
+        root.addView(button(if (swahili) "Rudi mwanzo" else "Back to dashboard") { showDashboard() })
+        if (matches.isEmpty()) {
+            root.addView(label(if (swahili) "Bado hakuna ulinganifu uliopatikana." else "No possible matches found yet.", 15))
+        } else matches.forEach { match ->
+            val matchId = match.optInt("id")
+            val foundName = match.optString("found_item_name")
+            val score = match.optInt("score")
+            val reviewStatus = match.optString("review_status")
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(16, 12, 16, 12)
+                setBackgroundColor(0xFFF3EDF2.toInt())
+            }
+            card.addView(label(foundName, 17, true))
+            card.addView(label(match.optString("found_description"), 14))
+            card.addView(label("${if (swahili) "Alama ya ulinganifu" else "Match score"}: $score%", 13))
+            card.addView(label("${if (swahili) "Hali ya uhakiki" else "Review status"}: $reviewStatus", 12))
+            if (reviewStatus == "confirmed") {
+                card.addView(button(if (swahili) "Wasilisha claim" else "Submit claim") {
+                    showClaimForm(matchId, foundName)
+                })
+            }
+            root.addView(card)
+        }
+        setContentView(wrap(root))
+    }
+
+    private fun showClaimForm(matchId: Int, itemName: String) {
+        root = page(); addBrand(root)
+        root.addView(label(if (swahili) "Wasilisha claim" else "Submit a claim", 23, true))
+        root.addView(label(itemName, 17, true))
+        val message = multilineField(if (swahili) "Eleza uthibitisho wa ziada (hiari)" else "Additional verification details (optional)")
+        root.addView(message)
+        status = label("", 13); root.addView(status)
+        root.addView(button(if (swahili) "Tuma claim" else "Submit claim") {
+            busy(true)
+            runApi({ api!!.createClaim(matchId, message.text.toString().trim()) }) {
+                status.text = if (swahili) "Claim imetumwa kwa Admin kwa uhakiki." else "Claim submitted for Admin review."
+                root.addView(button(if (swahili) "Angalia madai yangu" else "View my claims") { loadClaims() })
+            }
+        })
+        root.addView(button(if (swahili) "Ghairi" else "Cancel") { loadMatches("student") })
+        setContentView(wrap(root))
     }
 
     private fun showItems(title: String, items: List<JSONObject>) {
