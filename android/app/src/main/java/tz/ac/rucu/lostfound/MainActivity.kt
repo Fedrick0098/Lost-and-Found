@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Bitmap
+import android.widget.ImageView
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
@@ -24,7 +26,10 @@ class MainActivity : Activity() {
     private var user: JSONObject? = null
     private var language = "kisw"
     private var selectedAttachmentUri: Uri? = null
+    private var selectedAttachmentBytes: ByteArray? = null
+    private lateinit var attachmentPreview: ImageView
     private val attachmentPickerRequest = 4102
+    private val cameraRequest = 4103
     private lateinit var root: LinearLayout
     private lateinit var status: TextView
     private val swahili get() = language == "kisw"
@@ -38,10 +43,25 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == attachmentPickerRequest && resultCode == RESULT_OK) {
             selectedAttachmentUri = data?.data
+            selectedAttachmentBytes = null
+            showAttachmentPreview()
             status.text = if (selectedAttachmentUri != null) {
                 if (swahili) "Picha imechaguliwa. Itapakiwa pamoja na ripoti." else "Image selected. It will upload with the report."
             } else {
                 if (swahili) "Hakuna picha iliyochaguliwa." else "No image selected."
+            }
+        } else if (requestCode == cameraRequest && resultCode == RESULT_OK) {
+            val bitmap = data?.extras?.get("data") as? Bitmap
+            if (bitmap != null) {
+                val output = java.io.ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
+                selectedAttachmentBytes = output.toByteArray()
+                selectedAttachmentUri = null
+                attachmentPreview.setImageBitmap(bitmap)
+                attachmentPreview.visibility = View.VISIBLE
+                status.text = if (swahili) "Picha ya kamera imechukuliwa na iko tayari kupakiwa." else "Camera photo captured and ready to upload."
+            } else {
+                status.text = if (swahili) "Kamera haikurudisha picha. Jaribu tena." else "Camera did not return an image. Please try again."
             }
         }
     }
@@ -570,16 +590,42 @@ class MainActivity : Activity() {
             ).forEach { root.addView(it) }
 
             selectedAttachmentUri = null
+            selectedAttachmentBytes = null
             val attachmentStatus = label(
                 if (swahili) "Picha ya ushahidi (hiari, JPG/PNG/WEBP, hadi MB 5)" else "Evidence image (optional, JPG/PNG/WEBP, up to 5 MB)",
                 13
             )
+            root.addView(button(if (swahili) "Piga picha kwa kamera" else "Take a photo") {
+                val intent = Intent("android.media.action.IMAGE_CAPTURE")
+                if (intent.resolveActivity(packageManager) != null) {
+                    startActivityForResult(intent, cameraRequest)
+                } else {
+                    status.text = if (swahili) "Hakuna programu ya kamera iliyopatikana." else "No camera app is available."
+                }
+            })
             root.addView(button(if (swahili) "Chagua picha kutoka simu" else "Choose image from phone") {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "image/*"
                 }
                 startActivityForResult(intent, attachmentPickerRequest)
+            })
+            attachmentPreview = ImageView(this).apply {
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                visibility = View.GONE
+                contentDescription = if (swahili) "Mwonekano wa picha ya ushahidi" else "Evidence image preview"
+            }
+            root.addView(attachmentPreview, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (180 * resources.displayMetrics.density).toInt()
+            ))
+            root.addView(button(if (swahili) "Ondoa picha" else "Remove image") {
+                selectedAttachmentUri = null
+                selectedAttachmentBytes = null
+                attachmentPreview.setImageDrawable(null)
+                attachmentPreview.visibility = View.GONE
+                status.text = if (swahili) "Picha imeondolewa." else "Image removed."
             })
             root.addView(attachmentStatus)
             status = label("", 13)
@@ -608,12 +654,13 @@ class MainActivity : Activity() {
                 runApi({
                     val created = api!!.createReport(body)
                     var attachmentError: String? = null
-                    if (imageUri != null) {
+                    if (imageUri != null || selectedAttachmentBytes != null) {
                         try {
                             val reportId = created.optInt("id")
                             check(reportId > 0) { "Server haikurudisha namba ya ripoti." }
-                            val mime = contentResolver.getType(imageUri) ?: ""
-                            val bytes = contentResolver.openInputStream(imageUri)?.use { input ->
+                            val cameraBytes = selectedAttachmentBytes
+                            val mime = if (cameraBytes != null) "image/jpeg" else contentResolver.getType(imageUri!!) ?: ""
+                            val bytes = cameraBytes ?: (contentResolver.openInputStream(imageUri!!)?.use { input ->
                                 val output = java.io.ByteArrayOutputStream()
                                 val buffer = ByteArray(8192)
                                 var total = 0
@@ -625,7 +672,7 @@ class MainActivity : Activity() {
                                     output.write(buffer, 0, count)
                                 }
                                 output.toByteArray()
-                            } ?: throw IllegalStateException("Imeshindikana kusoma picha iliyochaguliwa.")
+                            } ?: throw IllegalStateException("Imeshindikana kusoma picha iliyochaguliwa."))
                             api!!.uploadReportAttachment(reportId, bytes, mime, "report-image")
                         } catch (error: Exception) {
                             attachmentError = error.message ?: "Picha haikupakiwa."
@@ -646,6 +693,7 @@ class MainActivity : Activity() {
                         if (swahili) "Ripoti imepokelewa ($reference), lakini picha haikupakiwa: $uploadError" else "Report $reference was submitted, but the image failed to upload: $uploadError"
                     }
                     selectedAttachmentUri = null
+                    selectedAttachmentBytes = null
                     root.addView(button(if (swahili) "Rudi kwenye ripoti" else "Back to reports") { loadReports("student") })
                 }
             })
@@ -680,6 +728,19 @@ class MainActivity : Activity() {
                     status.text = error.message ?: if (swahili) "Hitilafu imetokea." else "Something went wrong."
                 }
             }
+        }
+    }
+
+    private fun showAttachmentPreview() {
+        val uri = selectedAttachmentUri ?: return
+        try {
+            contentResolver.openInputStream(uri)?.use { stream ->
+                val bitmap = android.graphics.BitmapFactory.decodeStream(stream)
+                attachmentPreview.setImageBitmap(bitmap)
+                attachmentPreview.visibility = if (bitmap != null) View.VISIBLE else View.GONE
+            }
+        } catch (_: Exception) {
+            attachmentPreview.visibility = View.GONE
         }
     }
 
