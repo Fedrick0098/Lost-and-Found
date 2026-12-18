@@ -8,11 +8,15 @@ This is the native Android client foundation for the existing RUCU Lost-and-Foun
 - Configurable API base URL.
 - Session-cookie handling and CSRF token flow compatible with the PHP backend.
 - Student/Admin login.
-- Role-aware report and possible-match lists.
-- Kiswahili/English login labels.
+- Role-aware Student/Admin report and possible-match lists.
+- Student lost/found report submission, including confidential ownership clue for lost items and custody location for found items.
+- Confirmed-match claim submission and Student claim tracking.
+- Platform group list and public-safe group report feeds.
+- Notification inbox with mark-as-read action.
+- Kiswahili/English labels for core screens.
 - Android 8.0+ (API 26+) baseline.
 
-Report creation, claims, group feeds, notifications, attachments, full bilingual coverage and richer Admin workflows are planned increments; they are not claimed as complete in this foundation.
+The server remains authoritative for report validation, matching, permissions and claim decisions. Admin claim review/handover, full Admin group management, attachments/camera upload, complete translation coverage, push notifications and richer native navigation are still outstanding.
 
 ## Build
 
@@ -20,7 +24,7 @@ Open the android directory in Android Studio (JDK 17 and Android SDK Platform 35
 
     gradle assembleDebug
 
-The debug APK is generated at app/build/outputs/apk/debug/app-debug.apk.
+The debug APK is generated at app/build/outputs/apk/debug/app-debug.apk. GitHub Actions publishes it as the `rucu-lost-and-found-debug-apk` artifact for 14 days after a successful build.
 
 ## API URL
 
