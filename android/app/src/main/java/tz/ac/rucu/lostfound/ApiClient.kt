@@ -37,6 +37,20 @@ class ApiClient(baseUrl: String) {
     fun loadCategories() = list(request("GET", "/api/reports/categories").optJSONArray("categories"))
     fun loadNotifications() = list(request("GET", "/api/notifications").optJSONArray("notifications"))
     fun loadGroups() = list(request("GET", "/api/groups").optJSONArray("groups"))
+    fun loadCourses() = list(request("GET", "/api/courses").optJSONArray("courses"))
+    fun createPlatformGroup(name: String, description: String, courseId: Int?): JSONObject {
+        val body = JSONObject().put("name", name.trim()).put("description", description.trim())
+        body.put("course_id", courseId ?: JSONObject.NULL)
+        return request("POST", "/api/admin/groups", body, csrfToken ?: getCsrfToken())
+    }
+    fun deletePlatformGroup(groupId: Int) = request("DELETE", "/api/admin/groups/$groupId", JSONObject(), csrfToken ?: getCsrfToken())
+    fun loadPlatformGroupMembers(groupId: Int) = request("GET", "/api/admin/groups/$groupId/members")
+    fun addPlatformGroupMember(groupId: Int, userId: Int) = request(
+        "POST", "/api/admin/groups/$groupId/members", JSONObject().put("user_id", userId), csrfToken ?: getCsrfToken()
+    )
+    fun removePlatformGroupMember(groupId: Int, userId: Int) = request(
+        "DELETE", "/api/admin/groups/$groupId/members/$userId", JSONObject(), csrfToken ?: getCsrfToken()
+    )
     fun loadGroupReports(groupId: Int) = list(request("GET", "/api/groups/$groupId/reports").optJSONArray("reports"))
     fun loadClaims() = list(request("GET", "/api/claims/mine").optJSONArray("claims"))
     fun loadAdminClaims() = list(request("GET", "/api/officer/claims").optJSONArray("claims"))
