@@ -2,6 +2,8 @@ package tz.ac.rucu.lostfound
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
@@ -21,6 +23,8 @@ class MainActivity : Activity() {
     private var api: ApiClient? = null
     private var user: JSONObject? = null
     private var language = "kisw"
+    private var selectedAttachmentUri: Uri? = null
+    private val attachmentPickerRequest = 4102
     private lateinit var root: LinearLayout
     private lateinit var status: TextView
     private val swahili get() = language == "kisw"
@@ -29,6 +33,19 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         showLogin()
     }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == attachmentPickerRequest && resultCode == RESULT_OK) {
+            selectedAttachmentUri = data?.data
+            status.text = if (selectedAttachmentUri != null) {
+                if (swahili) "Picha imechaguliwa. Itapakiwa pamoja na ripoti." else "Image selected. It will upload with the report."
+            } else {
+                if (swahili) "Hakuna picha iliyochaguliwa." else "No image selected."
+            }
+        }
+    }
+
 
     override fun onDestroy() {
         executor.shutdown()
@@ -552,6 +569,19 @@ class MainActivity : Activity() {
                 location, colour, brand, clue, custody
             ).forEach { root.addView(it) }
 
+            selectedAttachmentUri = null
+            val attachmentStatus = label(
+                if (swahili) "Picha ya ushahidi (hiari, JPG/PNG/WEBP, hadi MB 5)" else "Evidence image (optional, JPG/PNG/WEBP, up to 5 MB)",
+                13
+            )
+            root.addView(button(if (swahili) "Chagua picha kutoka simu" else "Choose image from phone") {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                }
+                startActivityForResult(intent, attachmentPickerRequest)
+            })
+            root.addView(attachmentStatus)
             status = label("", 13)
             root.addView(status)
             root.addView(button(if (swahili) "Tuma ripoti" else "Submit report") {
@@ -574,9 +604,48 @@ class MainActivity : Activity() {
                     .put("ownership_clue", if (isLost) clue.text.toString().trim() else "")
                     .put("custody_location", if (!isLost) custody.text.toString().trim() else "")
                 busy(true)
-                runApi({ api!!.createReport(body) }) { result ->
-                    val reference = result.optString("reference_code")
-                    status.text = if (swahili) "Ripoti imepokelewa. Namba: $reference" else "Report submitted. Reference: $reference"
+                val imageUri = selectedAttachmentUri
+                runApi({
+                    val created = api!!.createReport(body)
+                    var attachmentError: String? = null
+                    if (imageUri != null) {
+                        try {
+                            val reportId = created.optInt("id")
+                            check(reportId > 0) { "Server haikurudisha namba ya ripoti." }
+                            val mime = contentResolver.getType(imageUri) ?: ""
+                            val bytes = contentResolver.openInputStream(imageUri)?.use { input ->
+                                val output = java.io.ByteArrayOutputStream()
+                                val buffer = ByteArray(8192)
+                                var total = 0
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    require(total <= 5 * 1024 * 1024) { "Picha imezidi MB 5." }
+                                    output.write(buffer, 0, count)
+                                }
+                                output.toByteArray()
+                            } ?: throw IllegalStateException("Imeshindikana kusoma picha iliyochaguliwa.")
+                            api!!.uploadReportAttachment(reportId, bytes, mime, "report-image")
+                        } catch (error: Exception) {
+                            attachmentError = error.message ?: "Picha haikupakiwa."
+                        }
+                    }
+                    JSONObject().put("report", created).put("attachment_error", attachmentError ?: JSONObject.NULL)
+                }) { result ->
+                    val created = result.optJSONObject("report") ?: JSONObject()
+                    val reference = created.optString("reference_code")
+                    val uploadError = result.optString("attachment_error").takeIf { it.isNotBlank() && it != "null" }
+                    status.text = if (uploadError == null) {
+                        if (imageUri != null) {
+                            if (swahili) "Ripoti na picha vimepokelewa. Namba: $reference" else "Report and image submitted. Reference: $reference"
+                        } else {
+                            if (swahili) "Ripoti imepokelewa. Namba: $reference" else "Report submitted. Reference: $reference"
+                        }
+                    } else {
+                        if (swahili) "Ripoti imepokelewa ($reference), lakini picha haikupakiwa: $uploadError" else "Report $reference was submitted, but the image failed to upload: $uploadError"
+                    }
+                    selectedAttachmentUri = null
                     root.addView(button(if (swahili) "Rudi kwenye ripoti" else "Back to reports") { loadReports("student") })
                 }
             })
