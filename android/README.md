@@ -10,14 +10,14 @@ This is the native Android client foundation for the existing RUCU Lost-and-Foun
 - Student/Admin login.
 - Role-aware Student/Admin report and possible-match lists.
 - Student lost/found report submission, including confidential ownership clue for lost items and custody location for found items.
-- Optional report evidence image selection from the device document picker and multipart upload to the protected API (JPG, PNG or WEBP; maximum 5 MB per image).
+- Optional report evidence image selection from the device document picker or quick camera capture, with an in-form image preview and multipart upload to the protected API (JPG, PNG or WEBP; maximum 5 MB per image). The camera intent currently uses Android's returned preview bitmap; full-resolution camera capture is a later enhancement.
 - Confirmed-match claim submission and Student claim tracking.
 - Platform group list and public-safe group report feeds.
 - Notification inbox with mark-as-read action.
 - Kiswahili/English labels for core screens.
 - Android 8.0+ (API 26+) baseline.
 
-The server remains authoritative for report validation, matching, permissions and claim decisions. The native client includes Admin claim review/decision/handover and Admin group creation/member management. Evidence-image selection and upload are implemented; direct in-app camera capture, image previews, complete translation coverage, push notifications, richer native navigation and physical-device acceptance testing remain outstanding.
+The server remains authoritative for report validation, matching, permissions and claim decisions. The native client includes Admin claim review/decision/handover and Admin group creation/member management. Evidence-image selection and upload are implemented; full-resolution camera capture, complete translation coverage, push notifications, richer native navigation and physical-device acceptance testing remain outstanding.
 
 ## Build
 
