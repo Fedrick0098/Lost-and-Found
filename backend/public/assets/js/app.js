@@ -886,6 +886,7 @@
 
   async function renderMatchingSettings() {
     const data = await api('/api/admin/settings/matching');
+    if (state.tab !== 'matching-settings') return;
     const settings = data.settings;
     const weightLabels = {
       category_base: 'Aina ya kitu',
