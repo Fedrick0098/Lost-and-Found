@@ -1,6 +1,7 @@
 package tz.ac.rucu.lostfound
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
@@ -280,7 +281,16 @@ class MainActivity : Activity() {
                 card.addView(label(group.optString("name"), 17, true))
                 card.addView(label("${group.optInt("member_count")} members · ${group.optInt("report_count")} reports", 13))
                 card.addView(button(if (swahili) "Simamia wanachama" else "Manage members") { loadAdminGroupMembers(groupId) })
-                card.addView(button(if (swahili) "Futa group" else "Delete group") { runApi({ api!!.deletePlatformGroup(groupId) }) { loadAdminGroups() } })
+                card.addView(button(if (swahili) "Futa group" else "Delete group") {
+                    AlertDialog.Builder(this)
+                        .setTitle(if (swahili) "Futa group?" else "Delete this group?")
+                        .setMessage(if (swahili) "Wanachama na viungo vya group vitaondolewa, lakini ripoti kuu zitabaki salama." else "Group memberships and feed links will be removed, but central reports will remain safe.")
+                        .setNegativeButton(if (swahili) "Ghairi" else "Cancel", null)
+                        .setPositiveButton(if (swahili) "Futa" else "Delete") { _, _ ->
+                            runApi({ api!!.deletePlatformGroup(groupId) }) { loadAdminGroups() }
+                        }
+                        .show()
+                })
                 root.addView(card)
             }
             status = label("", 13); root.addView(status)
@@ -477,11 +487,18 @@ class MainActivity : Activity() {
             val notes = multilineField(if (swahili) "Maelezo ya makabidhiano (hiari)" else "Handover notes (optional)")
             root.addView(notes)
             root.addView(button(if (swahili) "Thibitisha makabidhiano" else "Record handover") {
-                busy(true)
-                runApi({ api!!.recordHandover(claimId, notes.text.toString()) }) {
-                    status.text = if (swahili) "Makabidhiano yamehifadhiwa; kesi imefungwa." else "Handover recorded; case closed."
-                    loadAdminClaims()
-                }
+                AlertDialog.Builder(this)
+                    .setTitle(if (swahili) "Thibitisha makabidhiano?" else "Confirm handover?")
+                    .setMessage(if (swahili) "Endelea tu baada ya kumpa mmiliki halisi kitu. Hatua hii itafunga kesi." else "Continue only after the item has physically been returned to its rightful owner. This action closes the case.")
+                    .setNegativeButton(if (swahili) "Ghairi" else "Cancel", null)
+                    .setPositiveButton(if (swahili) "Thibitisha" else "Confirm") { _, _ ->
+                        busy(true)
+                        runApi({ api!!.recordHandover(claimId, notes.text.toString()) }) {
+                            status.text = if (swahili) "Makabidhiano yamehifadhiwa; kesi imefungwa." else "Handover recorded; case closed."
+                            loadAdminClaims()
+                        }
+                    }
+                    .show()
             })
         } else {
             root.addView(label(if (swahili) "Claim hii tayari imefanyiwa uamuzi wa mwisho." else "This claim has already been finalized.", 14))
