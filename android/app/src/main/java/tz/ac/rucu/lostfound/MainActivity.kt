@@ -131,7 +131,7 @@ class MainActivity : Activity() {
         setContentView(wrap(root))
     }
 
-    private fun runApi(task: () -> Any, success: (Any) -> Unit) {
+    private fun <T : Any> runApi(task: () -> T, success: (T) -> Unit) {
         executor.execute {
             try {
                 val result = task()
