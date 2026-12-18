@@ -83,7 +83,12 @@ class MainActivity : Activity() {
         if (role == "student") {
             root.addView(button(if (swahili) "Ripoti kitu" else "Create a report") { showReportForm() })
         }
-        root.addView(button("Possible matches") { loadMatches(role) })
+        root.addView(button(if (swahili) "Ulinganifu unaowezekana" else "Possible matches") { loadMatches(role) })
+        root.addView(button(if (swahili) "Makundi ya mfumo" else "Platform groups") { loadGroups() })
+        root.addView(button(if (swahili) "Arifa" else "Notifications") { loadNotifications() })
+        if (role == "student") {
+            root.addView(button(if (swahili) "Madai yangu" else "My claims") { loadClaims() })
+        }
         root.addView(button(if (swahili) "Toka" else "Sign out") {
             busy(true)
             runApi({ api?.logout(); JSONObject() }) {
@@ -134,6 +139,108 @@ class MainActivity : Activity() {
         }
         status = label("", 13); root.addView(status)
         setContentView(wrap(root))
+    }
+
+    private fun loadGroups() {
+        busy(true)
+        runApi({ api!!.loadGroups() }) { groups ->
+            root = page(); addBrand(root)
+            root.addView(label(if (swahili) "Makundi ya mfumo" else "Platform groups", 23, true))
+            root.addView(button(if (swahili) "Rudi mwanzo" else "Back to dashboard") { showDashboard() })
+            if (groups.isEmpty()) {
+                root.addView(label(if (swahili) "Hakuna kundi ulilohusishwa nalo." else "No groups are available.", 15))
+            } else groups.forEach { group ->
+                val groupId = group.optInt("id")
+                val title = group.optString("name")
+                val details = "${group.optInt("member_count")} members • ${group.optInt("report_count")} reports"
+                root.addView(button("$title  ·  $details") { loadGroupReports(groupId, title) })
+            }
+            setContentView(wrap(root))
+        }
+    }
+
+    private fun loadGroupReports(groupId: Int, groupName: String) {
+        busy(true)
+        runApi({ api!!.loadGroupReports(groupId) }) { reports ->
+            root = page(); addBrand(root)
+            root.addView(label(groupName, 22, true))
+            root.addView(button(if (swahili) "Rudi kwenye makundi" else "Back to groups") { loadGroups() })
+            if (reports.isEmpty()) {
+                root.addView(label(if (swahili) "Hakuna ripoti kwenye kundi hili." else "No reports in this group.", 15))
+            } else reports.forEach { report ->
+                val title = report.optString("item_name", "Report")
+                val type = report.optString("report_type")
+                val location = report.optString("location")
+                val details = report.optString("description")
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(16, 12, 16, 12)
+                    setBackgroundColor(0xFFF3EDF2.toInt())
+                }
+                card.addView(label(title, 17, true))
+                card.addView(label("$type · $location", 12))
+                card.addView(label(details, 14))
+                root.addView(card)
+            }
+            setContentView(wrap(root))
+        }
+    }
+
+    private fun loadNotifications() {
+        busy(true)
+        runApi({ api!!.loadNotifications() }) { notifications ->
+            root = page(); addBrand(root)
+            root.addView(label(if (swahili) "Arifa zako" else "Your notifications", 23, true))
+            root.addView(button(if (swahili) "Rudi mwanzo" else "Back to dashboard") { showDashboard() })
+            if (notifications.isEmpty()) {
+                root.addView(label(if (swahili) "Huna arifa mpya." else "No notifications yet.", 15))
+            } else notifications.forEach { notification ->
+                val notificationId = notification.optInt("id")
+                val title = notification.optString("title")
+                val message = notification.optString("message")
+                val isRead = !notification.isNull("read_at") && notification.optString("read_at").isNotBlank()
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(16, 12, 16, 12)
+                    setBackgroundColor(if (isRead) 0xFFF3EDF2.toInt() else 0xFFECE1EB.toInt())
+                }
+                card.addView(label(title, 16, true))
+                card.addView(label(message, 14))
+                if (!isRead) card.addView(button(if (swahili) "Weka kuwa imesomwa" else "Mark as read") {
+                    busy(true)
+                    runApi({ api!!.markNotificationRead(notificationId) }) { loadNotifications() }
+                })
+                root.addView(card)
+            }
+            setContentView(wrap(root))
+        }
+    }
+
+    private fun loadClaims() {
+        busy(true)
+        runApi({ api!!.loadClaims() }) { claims ->
+            root = page(); addBrand(root)
+            root.addView(label(if (swahili) "Madai yangu" else "My claims", 23, true))
+            root.addView(button(if (swahili) "Rudi mwanzo" else "Back to dashboard") { showDashboard() })
+            if (claims.isEmpty()) {
+                root.addView(label(if (swahili) "Bado hujawasilisha claim." else "You have not submitted any claims.", 15))
+            } else claims.forEach { claim ->
+                val title = claim.optString("lost_item_name", "Claim #${claim.optInt("id")}")
+                val found = claim.optString("found_item_name")
+                val statusText = claim.optString("status").replace('_', ' ')
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(16, 12, 16, 12)
+                    setBackgroundColor(0xFFF3EDF2.toInt())
+                }
+                card.addView(label(title, 16, true))
+                card.addView(label(if (swahili) "Kitu kilichopatikana: $found" else "Found item: $found", 14))
+                card.addView(label(if (swahili) "Hali: $statusText" else "Status: $statusText", 13))
+                claim.optString("decision_reason").takeIf { it.isNotBlank() }?.let { card.addView(label(it, 13)) }
+                root.addView(card)
+            }
+            setContentView(wrap(root))
+        }
     }
 
     private fun showReportForm() {
