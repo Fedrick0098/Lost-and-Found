@@ -96,7 +96,7 @@ class ApiClient(baseUrl: String) {
         try {
             connection.outputStream.use { output ->
                 output.write("--$boundary\r\n".toByteArray())
-                output.write("Content-Disposition: form-data; name=\\"image\\"; filename=\\"$safeName\\"\\r\\n".toByteArray())
+                output.write("Content-Disposition: form-data; name=\"image\"; filename=\"$safeName\"\r\n".toByteArray())
                 output.write("Content-Type: $mimeType\r\n\r\n".toByteArray())
                 output.write(bytes)
                 output.write("\r\n--$boundary--\r\n".toByteArray())
