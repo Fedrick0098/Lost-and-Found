@@ -39,6 +39,17 @@ class ApiClient(baseUrl: String) {
     fun loadGroups() = list(request("GET", "/api/groups").optJSONArray("groups"))
     fun loadGroupReports(groupId: Int) = list(request("GET", "/api/groups/$groupId/reports").optJSONArray("reports"))
     fun loadClaims() = list(request("GET", "/api/claims/mine").optJSONArray("claims"))
+    fun loadAdminClaims() = list(request("GET", "/api/officer/claims").optJSONArray("claims"))
+    fun loadAdminClaim(claimId: Int) = request("GET", "/api/officer/claims/$claimId").optJSONObject("claim")
+        ?: throw IllegalStateException("Claim haijapatikana.")
+    fun decideAdminClaim(claimId: Int, decision: String, reason: String): JSONObject {
+        val body = JSONObject().put("status", decision).put("decision_reason", reason.trim().ifBlank { JSONObject.NULL })
+        return request("PATCH", "/api/officer/claims/$claimId/decision", body, csrfToken ?: getCsrfToken())
+    }
+    fun recordHandover(claimId: Int, notes: String): JSONObject {
+        val body = JSONObject().put("notes", notes.trim().ifBlank { JSONObject.NULL })
+        return request("POST", "/api/officer/claims/$claimId/handover", body, csrfToken ?: getCsrfToken())
+    }
 
     fun markNotificationRead(notificationId: Int) =
         request("PATCH", "/api/notifications/$notificationId/read", JSONObject(), csrfToken ?: getCsrfToken())
