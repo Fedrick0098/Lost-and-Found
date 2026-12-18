@@ -86,6 +86,9 @@ class MainActivity : Activity() {
         root.addView(button(if (swahili) "Ulinganifu unaowezekana" else "Possible matches") { loadMatches(role) })
         root.addView(button(if (swahili) "Makundi ya mfumo" else "Platform groups") { loadGroups() })
         root.addView(button(if (swahili) "Arifa" else "Notifications") { loadNotifications() })
+        if (role == "admin") {
+            root.addView(button(if (swahili) "Uhakiki wa madai" else "Claim review") { loadAdminClaims() })
+        }
         if (role == "student") {
             root.addView(button(if (swahili) "Madai yangu" else "My claims") { loadClaims() })
         }
@@ -292,6 +295,125 @@ class MainActivity : Activity() {
                 root.addView(card)
             }
             setContentView(wrap(root))
+        }
+    }
+
+    private fun loadAdminClaims() {
+        busy(true)
+        runApi({ api!!.loadAdminClaims() }) { claims ->
+            root = page(); addBrand(root)
+            root.addView(label(if (swahili) "Uhakiki wa madai" else "Claim review", 23, true))
+            root.addView(button(if (swahili) "Rudi mwanzo" else "Back to dashboard") { showDashboard() })
+            if (claims.isEmpty()) {
+                root.addView(label(if (swahili) "Hakuna madai yanayosubiri." else "No claims to review.", 15))
+            } else claims.forEach { claim ->
+                val claimId = claim.optInt("id")
+                val statusText = claim.optString("status").replace('_', ' ')
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(16, 12, 16, 12)
+                    setBackgroundColor(0xFFF3EDF2.toInt())
+                }
+                card.addView(label("Claim #$claimId · $statusText", 16, true))
+                card.addView(label(
+                    (if (swahili) "Mwanachuo: " else "Student: ") + claim.optString("claimant_name"), 14
+                ))
+                card.addView(label(
+                    (if (swahili) "Kitu kilichopotea: " else "Lost item: ") + claim.optString("lost_item_name"), 14
+                ))
+                card.addView(label(
+                    (if (swahili) "Kitu kilichopatikana: " else "Found item: ") + claim.optString("found_item_name"), 14
+                ))
+                card.addView(button(if (swahili) "Fungua uhakiki" else "Review claim") {
+                    loadAdminClaimDetail(claimId)
+                })
+                root.addView(card)
+            }
+            setContentView(wrap(root))
+        }
+    }
+
+    private fun loadAdminClaimDetail(claimId: Int) {
+        busy(true)
+        runApi({ api!!.loadAdminClaim(claimId) }) { claim ->
+            showAdminClaimDetail(claim)
+        }
+    }
+
+    private fun showAdminClaimDetail(claim: JSONObject) {
+        val claimId = claim.optInt("id")
+        val claimStatus = claim.optString("status")
+        root = page(); addBrand(root)
+        root.addView(label(if (swahili) "Uhakiki wa Claim #$claimId" else "Claim #$claimId review", 23, true))
+        root.addView(button(if (swahili) "Rudi kwenye madai" else "Back to claims") { loadAdminClaims() })
+        fun detail(caption: String, key: String) {
+            val value = claim.optString(key).takeIf { it.isNotBlank() && it != "null" } ?: "—"
+            root.addView(label("$caption: $value", 14))
+        }
+        detail(if (swahili) "Mwanachuo" else "Claimant", "claimant_name")
+        detail(if (swahili) "Barua pepe" else "Email", "claimant_email")
+        detail(if (swahili) "Simu" else "Phone", "claimant_phone")
+        detail(if (swahili) "Ujumbe wa claim" else "Claim message", "message")
+        detail(if (swahili) "Hali" else "Status", "status")
+        detail(if (swahili) "Alama ya match" else "Match score", "match_score")
+        root.addView(label(if (swahili) "Taarifa ya kilichopotea" else "Lost-item report", 18, true))
+        detail(if (swahili) "Jina" else "Item", "lost_item_name")
+        detail(if (swahili) "Maelezo" else "Description", "lost_description")
+        detail(if (swahili) "Rangi" else "Colour", "lost_colour")
+        detail("Brand / Model", "lost_brand_model")
+        detail(if (swahili) "Sifa za kipekee" else "Distinctive features", "lost_distinctive_features")
+        detail(if (swahili) "Tarehe" else "Date", "lost_incident_date")
+        detail(if (swahili) "Eneo" else "Location", "lost_location")
+        root.addView(label(if (swahili) "Siri ya umiliki (Admin pekee)" else "Private ownership clue (Admin only)", 17, true))
+        root.addView(label(claim.optString("ownership_clue").ifBlank { "—" }, 15))
+        root.addView(label(if (swahili) "Taarifa ya kilichopatikana" else "Found-item report", 18, true))
+        detail(if (swahili) "Jina" else "Item", "found_item_name")
+        detail(if (swahili) "Maelezo" else "Description", "found_description")
+        detail(if (swahili) "Rangi" else "Colour", "found_colour")
+        detail("Brand / Model", "found_brand_model")
+        detail(if (swahili) "Sifa za kipekee" else "Distinctive features", "found_distinctive_features")
+        detail(if (swahili) "Tarehe" else "Date", "found_incident_date")
+        detail(if (swahili) "Eneo" else "Location", "found_location")
+        detail(if (swahili) "Mahali ilipohifadhiwa" else "Custody location", "custody_location")
+        status = label("", 13); root.addView(status)
+
+        if (claimStatus == "pending" || claimStatus == "more_information_required") {
+            val reason = multilineField(if (swahili) "Sababu / maelekezo kwa mwanafunzi" else "Decision reason / instructions")
+            root.addView(reason)
+            root.addView(button(if (swahili) "Omba taarifa zaidi" else "Request more information") {
+                submitAdminClaimDecision(claimId, "more_information_required", reason.text.toString())
+            })
+            root.addView(button(if (swahili) "Kataa claim" else "Reject claim") {
+                submitAdminClaimDecision(claimId, "rejected", reason.text.toString())
+            })
+            root.addView(button(if (swahili) "Idhinisha claim" else "Approve claim") {
+                submitAdminClaimDecision(claimId, "approved", reason.text.toString())
+            })
+        } else if (claimStatus == "approved") {
+            val notes = multilineField(if (swahili) "Maelezo ya makabidhiano (hiari)" else "Handover notes (optional)")
+            root.addView(notes)
+            root.addView(button(if (swahili) "Thibitisha makabidhiano" else "Record handover") {
+                busy(true)
+                runApi({ api!!.recordHandover(claimId, notes.text.toString()) }) {
+                    status.text = if (swahili) "Makabidhiano yamehifadhiwa; kesi imefungwa." else "Handover recorded; case closed."
+                    loadAdminClaims()
+                }
+            })
+        } else {
+            root.addView(label(if (swahili) "Claim hii tayari imefanyiwa uamuzi wa mwisho." else "This claim has already been finalized.", 14))
+        }
+        setContentView(wrap(root))
+        busy(false)
+    }
+
+    private fun submitAdminClaimDecision(claimId: Int, decision: String, reason: String) {
+        if (decision != "approved" && reason.isBlank()) {
+            status.text = if (swahili) "Andika sababu ya uamuzi huu." else "Enter a reason for this decision."
+            return
+        }
+        busy(true)
+        runApi({ api!!.decideAdminClaim(claimId, decision, reason) }) {
+            loadAdminClaimDetail(claimId)
         }
     }
 
