@@ -1,0 +1,94 @@
+package tz.ac.rucu.lostfound
+
+import org.json.JSONObject
+import java.net.CookieManager
+import java.net.CookiePolicy
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Session-cookie and CSRF-aware client for the existing PHP API. */
+class ApiClient(baseUrl: String) {
+    private val root = baseUrl.trim().trimEnd('/')
+    private var csrfToken: String? = null
+
+    companion object {
+        @Suppress("unused")
+        private val cookies = CookieManager().apply {
+            setCookiePolicy(CookiePolicy.ACCEPT_ALL)
+        }.also { java.net.CookieHandler.setDefault(it) }
+    }
+
+    fun login(email: String, password: String): JSONObject {
+        val token = getCsrfToken()
+        val body = JSONObject().put("email", email.trim()).put("password", password)
+        val data = request("POST", "/api/auth/login", body, token)
+        csrfToken = data.optString("csrf_token", token)
+        return data.optJSONObject("user")
+            ?: throw IllegalStateException("Majibu ya login hayana taarifa za mtumiaji.")
+    }
+
+    fun currentUser(): JSONObject = request("GET", "/api/auth/me").optJSONObject("user")
+        ?: throw IllegalStateException("Akaunti haijapatikana.")
+
+    fun loadStudentReports() = list(request("GET", "/api/reports/mine").optJSONArray("reports"))
+    fun loadStudentMatches() = list(request("GET", "/api/matches/mine").optJSONArray("matches"))
+    fun loadAdminReports() = list(request("GET", "/api/officer/reports").optJSONArray("reports"))
+    fun loadAdminMatches() = list(request("GET", "/api/officer/matches").optJSONArray("matches"))
+
+    fun logout() {
+        val token = csrfToken ?: getCsrfToken()
+        request("POST", "/api/auth/logout", JSONObject(), token)
+        csrfToken = null
+    }
+
+    private fun getCsrfToken(): String {
+        val token = request("GET", "/api/auth/csrf").optString("csrf_token")
+        check(token.isNotBlank()) { "Server haijatoa CSRF token." }
+        csrfToken = token
+        return token
+    }
+
+    private fun request(
+        method: String,
+        path: String,
+        body: JSONObject? = null,
+        csrf: String? = null
+    ): JSONObject {
+        require(root.startsWith("https://") || root.startsWith("http://10.0.2.2") ||
+            root.startsWith("http://localhost") || root.startsWith("http://127.0.0.1")) {
+            "Tumia HTTPS. HTTP inaruhusiwa kwa localhost wakati wa majaribio pekee."
+        }
+        val connection = (URL(root + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            if (csrf != null) setRequestProperty("X-CSRF-Token", csrf)
+        }
+        try {
+            if (body != null) {
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val payload = try { JSONObject(raw) } catch (_: Exception) {
+                throw IllegalStateException("Server imerudisha majibu yasiyo sahihi (HTTP $status).")
+            }
+            if (status !in 200..299 || !payload.optBoolean("success", false)) {
+                if (status == 419) csrfToken = null
+                throw IllegalStateException(payload.optString("message", "Ombi halijakamilika (HTTP $status)."))
+            }
+            return payload.optJSONObject("data") ?: JSONObject()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun list(array: org.json.JSONArray?) =
+        if (array == null) emptyList() else (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+}
