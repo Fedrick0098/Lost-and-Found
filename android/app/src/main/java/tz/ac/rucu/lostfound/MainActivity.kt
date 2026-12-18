@@ -262,7 +262,7 @@ class MainActivity : Activity() {
     }
 
     private fun field(hintText: String) = EditText(this).apply {
-        hint = hintText; textSize = 16f; singleLine = true
+        hint = hintText; textSize = 16f; setSingleLine(true)
         setPadding(14, 12, 14, 12)
     }
 
