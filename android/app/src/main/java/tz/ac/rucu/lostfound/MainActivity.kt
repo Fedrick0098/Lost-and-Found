@@ -85,6 +85,9 @@ class MainActivity : Activity() {
         }
         root.addView(button(if (swahili) "Ulinganifu unaowezekana" else "Possible matches") { loadMatches(role) })
         root.addView(button(if (swahili) "Makundi ya mfumo" else "Platform groups") { loadGroups() })
+        if (role == "admin") {
+            root.addView(button(if (swahili) "Simamia makundi" else "Manage groups") { loadAdminGroups() })
+        }
         root.addView(button(if (swahili) "Arifa" else "Notifications") { loadNotifications() })
         if (role == "admin") {
             root.addView(button(if (swahili) "Uhakiki wa madai" else "Claim review") { loadAdminClaims() })
@@ -241,6 +244,87 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun loadAdminGroups() {
+        busy(true)
+        runApi({ api!!.loadGroups() }) { groups ->
+            root = page(); addBrand(root)
+            root.addView(label(if (swahili) "Usimamizi wa makundi" else "Group management", 23, true))
+            root.addView(button(if (swahili) "Rudi mwanzo" else "Back to dashboard") { showDashboard() })
+            val name = field(if (swahili) "Jina la group" else "Group name")
+            val description = field(if (swahili) "Maelezo (hiari)" else "Description (optional)")
+            val course = Spinner(this)
+            var courseIds = listOf<Int?>(null)
+            course.adapter = spinnerAdapter(listOf(if (swahili) "Chuo kizima" else "University-wide"))
+            root.addView(name); root.addView(description); root.addView(course)
+            runApi({ api!!.loadCourses() }) { courses ->
+                val names = listOf(if (swahili) "Chuo kizima" else "University-wide") + courses.map { "${it.optString("code")} — ${it.optString("name")}" }
+                courseIds = listOf(null) + courses.map { it.optInt("id") }
+                course.adapter = spinnerAdapter(names)
+            }
+            root.addView(button(if (swahili) "Tengeneza group" else "Create group") {
+                if (name.text.trim().length < 2) {
+                    status.text = if (swahili) "Jina la group liwe na angalau herufi 2." else "Group name must have at least 2 characters."
+                } else {
+                    busy(true)
+                    val selectedCourse = courseIds.getOrNull(course.selectedItemPosition)
+                    runApi({ api!!.createPlatformGroup(name.text.toString(), description.text.toString(), selectedCourse) }) {
+                        loadAdminGroups()
+                    }
+                }
+            })
+            root.addView(label(if (swahili) "Makundi yaliyopo" else "Existing groups", 18, true))
+            if (groups.isEmpty()) root.addView(label(if (swahili) "Hakuna group bado." else "No groups yet.", 14))
+            groups.forEach { group ->
+                val groupId = group.optInt("id")
+                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 12, 16, 12); setBackgroundColor(0xFFF3EDF2.toInt()) }
+                card.addView(label(group.optString("name"), 17, true))
+                card.addView(label("${group.optInt("member_count")} members · ${group.optInt("report_count")} reports", 13))
+                card.addView(button(if (swahili) "Simamia wanachama" else "Manage members") { loadAdminGroupMembers(groupId) })
+                card.addView(button(if (swahili) "Futa group" else "Delete group") { runApi({ api!!.deletePlatformGroup(groupId) }) { loadAdminGroups() } })
+                root.addView(card)
+            }
+            status = label("", 13); root.addView(status)
+            setContentView(wrap(root))
+            busy(false)
+        }
+    }
+
+    private fun loadAdminGroupMembers(groupId: Int) {
+        busy(true)
+        runApi({ api!!.loadPlatformGroupMembers(groupId) }) { data ->
+            val group = data.optJSONObject("group") ?: JSONObject()
+            val members = data.optJSONArray("members")
+            val available = data.optJSONArray("available_students")
+            root = page(); addBrand(root)
+            root.addView(label((if (swahili) "Wanachama: " else "Members: ") + group.optString("name"), 22, true))
+            root.addView(button(if (swahili) "Rudi kwenye makundi" else "Back to groups") { loadAdminGroups() })
+            val students = if (available == null) emptyList() else (0 until available.length()).mapNotNull { available.optJSONObject(it) }
+            if (students.isNotEmpty()) {
+                val picker = Spinner(this)
+                picker.adapter = spinnerAdapter(students.map { "${it.optString("full_name")} · ${it.optString("email")}" })
+                root.addView(picker)
+                root.addView(button(if (swahili) "Ongeza mwanachuo" else "Add student") {
+                    val studentId = students.getOrNull(picker.selectedItemPosition)?.optInt("id") ?: 0
+                    if (studentId > 0) runApi({ api!!.addPlatformGroupMember(groupId, studentId) }) { loadAdminGroupMembers(groupId) }
+                })
+            } else root.addView(label(if (swahili) "Hakuna mwanachuo mwingine wa kuongeza." else "No other students available to add.", 14))
+            root.addView(label(if (swahili) "Wanachama waliopo" else "Current members", 18, true))
+            if (members == null || members.length() == 0) root.addView(label(if (swahili) "Hakuna wanachama." else "No members.", 14))
+            else for (index in 0 until members.length()) {
+                val member = members.optJSONObject(index) ?: continue
+                val memberId = member.optInt("id")
+                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 10, 14, 10); setBackgroundColor(0xFFF3EDF2.toInt()) }
+                card.addView(label(member.optString("full_name"), 15, true))
+                card.addView(label(member.optString("email"), 13))
+                card.addView(button(if (swahili) "Ondoa mwanachuo" else "Remove student") {
+                    runApi({ api!!.removePlatformGroupMember(groupId, memberId) }) { loadAdminGroupMembers(groupId) }
+                })
+                root.addView(card)
+            }
+            setContentView(wrap(root))
+            busy(false)
+        }
+    }
     private fun loadNotifications() {
         busy(true)
         runApi({ api!!.loadNotifications() }) { notifications ->
