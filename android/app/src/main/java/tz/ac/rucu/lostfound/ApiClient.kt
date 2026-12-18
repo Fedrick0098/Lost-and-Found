@@ -34,6 +34,12 @@ class ApiClient(baseUrl: String) {
     fun loadStudentMatches() = list(request("GET", "/api/matches/mine").optJSONArray("matches"))
     fun loadAdminReports() = list(request("GET", "/api/officer/reports").optJSONArray("reports"))
     fun loadAdminMatches() = list(request("GET", "/api/officer/matches").optJSONArray("matches"))
+    fun loadCategories() = list(request("GET", "/api/reports/categories").optJSONArray("categories"))
+
+    fun createReport(body: JSONObject): JSONObject {
+        val token = csrfToken ?: getCsrfToken()
+        return request("POST", "/api/reports", body, token)
+    }
 
     fun logout() {
         val token = csrfToken ?: getCsrfToken()
