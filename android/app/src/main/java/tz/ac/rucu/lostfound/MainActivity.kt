@@ -1,0 +1,185 @@
+package tz.ac.rucu.lostfound
+
+import android.app.Activity
+import android.graphics.Typeface
+import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private val executor = Executors.newSingleThreadExecutor()
+    private val prefs by lazy { getSharedPreferences("rucu_lost_found", MODE_PRIVATE) }
+    private var api: ApiClient? = null
+    private var user: JSONObject? = null
+    private var language = "kisw"
+    private lateinit var root: LinearLayout
+    private lateinit var status: TextView
+    private val swahili get() = language == "kisw"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        showLogin()
+    }
+
+    override fun onDestroy() {
+        executor.shutdown()
+        super.onDestroy()
+    }
+
+    private fun showLogin() {
+        root = page()
+        addBrand(root)
+        root.addView(label(if (swahili) "Karibu RUCU Lost & Found" else "Welcome to RUCU Lost & Found", 24, true))
+        root.addView(label(if (swahili) "Ingia kwa kutumia akaunti yako ya chuo." else "Sign in with your university account.", 14))
+        val server = field("API URL, mfano https://your-domain.com").apply {
+            setText(prefs.getString("api_url", ""))
+        }
+        val email = field(if (swahili) "Barua pepe" else "Email").apply { inputType = 33 }
+        val password = field(if (swahili) "Nenosiri" else "Password").apply { inputType = 129 }
+        root.addView(server); root.addView(email); root.addView(password)
+        status = label("", 13)
+        root.addView(status)
+        root.addView(button(if (swahili) "Ingia" else "Sign in") {
+            val url = server.text.toString().trim().trimEnd('/')
+            if (url.isBlank() || email.text.isBlank() || password.text.isBlank()) {
+                status.text = if (swahili) "Jaza API URL, barua pepe na nenosiri." else "Enter API URL, email and password."
+                return@button
+            }
+            prefs.edit().putString("api_url", url).apply()
+            api = ApiClient(url)
+            val emailValue = email.text.toString()
+            val passwordValue = password.text.toString()
+            busy(true)
+            runApi({ api!!.login(emailValue, passwordValue) }) { signedIn ->
+                user = signedIn
+                showDashboard()
+            }
+        })
+        root.addView(button(if (swahili) "English" else "Kiswahili") {
+            language = if (swahili) "en" else "kisw"
+            showLogin()
+        })
+        setContentView(wrap(root))
+    }
+
+    private fun showDashboard() {
+        val account = user ?: return showLogin()
+        root = page()
+        addBrand(root)
+        val name = account.optString("full_name", "RUCU Member")
+        val role = account.optString("role", "student")
+        root.addView(label(if (swahili) "Habari, $name" else "Hello, $name", 23, true))
+        root.addView(label(if (role == "admin") "ADMIN" else "STUDENT", 12, true))
+        status = label("", 13); root.addView(status)
+        root.addView(button(if (swahili) "Ripoti zangu" else "My reports") { loadReports(role) })
+        root.addView(button("Possible matches") { loadMatches(role) })
+        root.addView(button(if (swahili) "Toka" else "Sign out") {
+            busy(true)
+            runApi({ api?.logout(); JSONObject() }) {
+                user = null; api = null; showLogin()
+            }
+        })
+        setContentView(wrap(root))
+        loadReports(role)
+    }
+
+    private fun loadReports(role: String) {
+        busy(true)
+        runApi({ if (role == "admin") api!!.loadAdminReports() else api!!.loadStudentReports() }) {
+            showItems(if (swahili) "Ripoti" else "Reports", it)
+        }
+    }
+
+    private fun loadMatches(role: String) {
+        busy(true)
+        runApi({ if (role == "admin") api!!.loadAdminMatches() else api!!.loadStudentMatches() }) {
+            showItems(if (swahili) "Ulinganifu wa vitu" else "Possible matches", it)
+        }
+    }
+
+    private fun showItems(title: String, items: List<JSONObject>) {
+        root = page(); addBrand(root)
+        root.addView(label(title, 23, true))
+        root.addView(button(if (swahili) "Rudi mwanzo" else "Back to dashboard") { showDashboard() })
+        if (items.isEmpty()) {
+            root.addView(label(if (swahili) "Hakuna taarifa kwa sasa." else "Nothing to show yet.", 15))
+        } else items.forEach { item ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(18, 14, 18, 14)
+                setBackgroundColor(0xFFF3EDF2.toInt())
+            }
+            val lost = item.optJSONObject("lost_report")
+            val found = item.optJSONObject("found_report")
+            val titleText = item.optString("item_name").ifBlank {
+                lost?.optString("item_name")?.takeIf(String::isNotBlank)
+                    ?: found?.optString("item_name")?.takeIf(String::isNotBlank)
+                    ?: "Record #${item.optString("id")}"
+            }
+            card.addView(label(titleText, 17, true))
+            item.optString("description").takeIf(String::isNotBlank)?.let { card.addView(label(it, 14)) }
+            item.optString("status").takeIf(String::isNotBlank)?.let { card.addView(label(it.replace('_', ' '), 12)) }
+            root.addView(card)
+        }
+        status = label("", 13); root.addView(status)
+        setContentView(wrap(root))
+    }
+
+    private fun runApi(task: () -> Any, success: (Any) -> Unit) {
+        executor.execute {
+            try {
+                val result = task()
+                runOnUiThread { success(result) }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    busy(false)
+                    status.text = error.message ?: if (swahili) "Hitilafu imetokea." else "Something went wrong."
+                }
+            }
+        }
+    }
+
+    private fun busy(value: Boolean) {
+        status.visibility = if (value) View.VISIBLE else View.GONE
+        if (value) status.text = if (swahili) "Tafadhali subiri..." else "Please wait..."
+    }
+
+    private fun page() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(24, 28, 24, 24)
+        setBackgroundColor(0xFFFAF7F8.toInt())
+    }
+
+    private fun wrap(content: View) = ScrollView(this).apply {
+        isFillViewport = true
+        addView(content)
+    }
+
+    private fun addBrand(parent: LinearLayout) {
+        parent.addView(label("RUCU  •  LOST & FOUND", 13, true).apply {
+            setTextColor(0xFF67415F.toInt())
+            setPadding(0, 0, 0, 24)
+        })
+    }
+
+    private fun label(value: String, size: Int, bold: Boolean = false) = TextView(this).apply {
+        text = value; textSize = size.toFloat(); setTextColor(0xFF29212A.toInt())
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+        setPadding(0, 7, 0, 7)
+    }
+
+    private fun field(hintText: String) = EditText(this).apply {
+        hint = hintText; textSize = 16f; singleLine = true
+        setPadding(14, 12, 14, 12)
+    }
+
+    private fun button(title: String, action: () -> Unit) = Button(this).apply {
+        text = title; isAllCaps = false; setOnClickListener { action() }
+    }
+}
