@@ -35,6 +35,18 @@ class ApiClient(baseUrl: String) {
     fun loadAdminReports() = list(request("GET", "/api/officer/reports").optJSONArray("reports"))
     fun loadAdminMatches() = list(request("GET", "/api/officer/matches").optJSONArray("matches"))
     fun loadCategories() = list(request("GET", "/api/reports/categories").optJSONArray("categories"))
+    fun loadNotifications() = list(request("GET", "/api/notifications").optJSONArray("notifications"))
+    fun loadGroups() = list(request("GET", "/api/groups").optJSONArray("groups"))
+    fun loadGroupReports(groupId: Int) = list(request("GET", "/api/groups/$groupId/reports").optJSONArray("reports"))
+    fun loadClaims() = list(request("GET", "/api/claims/mine").optJSONArray("claims"))
+
+    fun markNotificationRead(notificationId: Int) =
+        request("PATCH", "/api/notifications/$notificationId/read", JSONObject(), csrfToken ?: getCsrfToken())
+
+    fun createClaim(matchId: Int, message: String): JSONObject {
+        val body = JSONObject().put("match_id", matchId).put("message", message)
+        return request("POST", "/api/claims", body, csrfToken ?: getCsrfToken())
+    }
 
     fun createReport(body: JSONObject): JSONObject {
         val token = csrfToken ?: getCsrfToken()
