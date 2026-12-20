@@ -21,6 +21,7 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.ArrayAdapter
 import android.widget.TextView
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -174,7 +175,11 @@ class MainActivity : Activity() {
     private fun loadReports(role: String) {
         busy(true)
         runApi({ if (role == "admin") api!!.loadAdminReports() else api!!.loadStudentReports() }) {
-            showItems(if (swahili) "Ripoti" else "Reports", it)
+            showItems(
+                if (swahili) "Ripoti" else "Reports",
+                it,
+                reportDetailsEnabled = true
+            )
         }
     }
 
@@ -237,7 +242,11 @@ class MainActivity : Activity() {
         setContentView(wrap(root))
     }
 
-    private fun showItems(title: String, items: List<JSONObject>) {
+    private fun showItems(
+        title: String,
+        items: List<JSONObject>,
+        reportDetailsEnabled: Boolean = false
+    ) {
         root = page(); addBrand(root)
         root.addView(label(title, 23, true))
         root.addView(button(if (swahili) "Rudi mwanzo" else "Back to dashboard") { showDashboard() })
@@ -259,10 +268,135 @@ class MainActivity : Activity() {
             card.addView(label(titleText, 17, true))
             item.optString("description").takeIf(String::isNotBlank)?.let { card.addView(label(it, 14)) }
             item.optString("status").takeIf(String::isNotBlank)?.let { card.addView(label(it.replace('_', ' '), 12)) }
+            if (reportDetailsEnabled) {
+                card.addView(button(if (swahili) "Angalia maelezo na picha" else "View details and photos") {
+                    showReportDetails(item)
+                })
+            }
             root.addView(card)
         }
         status = label("", 13); root.addView(status)
         setContentView(wrap(root))
+    }
+
+    /**
+     * Displays only the fields already approved for the current report list.
+     * Private ownership clues are deliberately never requested or rendered here.
+     */
+    private fun showReportDetails(report: JSONObject) {
+        val reportId = report.optInt("id")
+        if (reportId <= 0) {
+            status.text = if (swahili) "Namba ya ripoti si sahihi." else "Invalid report ID."
+            return
+        }
+
+        root = page()
+        addBrand(root)
+        root.addView(label(if (swahili) "Maelezo ya ripoti" else "Report details", 23, true))
+        root.addView(button(if (swahili) "Rudi kwenye ripoti" else "Back to reports") {
+            loadReports(user?.optString("role") ?: "student")
+        })
+
+        val itemName = report.optString("item_name").ifBlank {
+            if (swahili) "Bidhaa isiyo na jina" else "Unnamed item"
+        }
+        root.addView(label(itemName, 19, true))
+
+        addReportDetailField(root, if (swahili) "Aina" else "Type", report.optString("report_type"))
+        addReportDetailField(root, if (swahili) "Kategoria" else "Category", report.optString("category"))
+        addReportDetailField(root, if (swahili) "Maelezo" else "Description", report.optString("description"))
+        addReportDetailField(root, if (swahili) "Rangi" else "Colour", report.optString("colour"))
+        addReportDetailField(root, if (swahili) "Chapa / Model" else "Brand / Model", report.optString("brand_model"))
+        addReportDetailField(root, if (swahili) "Tarehe ya tukio" else "Incident date", report.optString("incident_date"))
+        addReportDetailField(root, if (swahili) "Muda wa takribani" else "Approximate time", report.optString("approximate_time"))
+        addReportDetailField(root, if (swahili) "Mahali" else "Location", report.optString("location"))
+        addReportDetailField(root, if (swahili) "Hali ya ripoti" else "Report status", report.optString("status").replace('_', ' '))
+        addReportDetailField(root, if (swahili) "Namba ya kumbukumbu" else "Reference", report.optString("reference_code"))
+        addReportDetailField(root, if (swahili) "Mtoa taarifa" else "Reported by", report.optString("reporter_name"))
+
+        root.addView(label(if (swahili) "Picha za ushahidi" else "Evidence photos", 18, true))
+        val attachmentIds = reportAttachmentIds(report)
+        if (attachmentIds.isEmpty()) {
+            root.addView(label(
+                if (swahili) "Hakuna picha iliyoambatanishwa." else "No photos are attached to this report.",
+                14
+            ))
+        } else {
+            attachmentIds.forEach { attachmentId ->
+                addReportImage(root, reportId, attachmentId)
+            }
+        }
+
+        status = label("", 13)
+        root.addView(status)
+        setContentView(wrap(root))
+    }
+
+    private fun addReportDetailField(parent: LinearLayout, title: String, value: String) {
+        if (value.isBlank() || value == "null") return
+        parent.addView(label("$title: $value", 14))
+    }
+
+    private fun reportAttachmentIds(report: JSONObject): List<Int> {
+        val raw = report.opt("attachments")
+        val attachments = when (raw) {
+            is JSONArray -> raw
+            is String -> runCatching { JSONArray(raw) }.getOrNull()
+            else -> null
+        } ?: return emptyList()
+
+        return (0 until attachments.length())
+            .mapNotNull { index ->
+                attachments.optJSONObject(index)?.optInt("id")?.takeIf { it > 0 }
+            }
+            .distinct()
+    }
+
+    /** Loads protected image bytes off the UI thread and decodes a memory-safe preview. */
+    private fun addReportImage(parent: LinearLayout, reportId: Int, attachmentId: Int) {
+        val preview = ImageView(this).apply {
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            visibility = View.GONE
+            setPadding(0, 8, 0, 12)
+        }
+        val loadingLabel = label(
+            if (swahili) "Inapakia picha..." else "Loading photo...",
+            13
+        )
+        parent.addView(loadingLabel)
+        parent.addView(preview)
+
+        executor.execute {
+            try {
+                val bytes = api?.downloadReportAttachment(reportId, attachmentId)
+                    ?: throw IllegalStateException("Session is not available.")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+                    "Server returned an invalid image."
+                }
+                val options = BitmapFactory.Options().apply {
+                    inSampleSize = calculatePreviewSampleSize(bounds.outWidth, bounds.outHeight)
+                }
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                    ?: throw IllegalStateException("Image could not be decoded.")
+
+                runOnUiThread {
+                    loadingLabel.visibility = View.GONE
+                    preview.setImageBitmap(bitmap)
+                    preview.visibility = View.VISIBLE
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    loadingLabel.text = if (swahili) {
+                        "Picha haikuweza kupakiwa au huna ruhusa ya kuiona."
+                    } else {
+                        "Photo could not be loaded or you do not have permission to view it."
+                    }
+                }
+            }
+        }
     }
 
     private fun loadGroups() {
