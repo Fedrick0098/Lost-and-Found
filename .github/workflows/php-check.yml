@@ -89,8 +89,18 @@ jobs:
             sleep 1
           done
           curl --silent --show-error --fail http://127.0.0.1:8081/api/health
-          curl --silent --show-error --fail http://127.0.0.1:8081/ | grep -q "RUCU Lost & Found"
-          curl --silent --show-error --fail http://127.0.0.1:8081/manifest.webmanifest | grep -q '"start_url": "/"'
+          HOME_HTML="$(curl --silent --show-error --fail http://127.0.0.1:8081/)"
+          printf '%s' "$HOME_HTML" | grep -Fq "RUCU Lost & Found" || {
+            printf 'Landing page response did not contain the expected title:\n%s\n' "$HOME_HTML"
+            cat /tmp/lost-found-public-server.log
+            exit 1
+          }
+          MANIFEST="$(curl --silent --show-error --fail http://127.0.0.1:8081/manifest.webmanifest)"
+          printf '%s' "$MANIFEST" | php -r '$data = json_decode(stream_get_contents(STDIN), true); exit(($data["start_url"] ?? null) === "/" ? 0 : 1);' || {
+            printf 'Manifest response did not declare start_url "/":\n%s\n' "$MANIFEST"
+            cat /tmp/lost-found-public-server.log
+            exit 1
+          }
           curl --silent --show-error --fail http://127.0.0.1:8081/assets/css/app.css > /tmp/lost-found-public-app.css
           test -s /tmp/lost-found-public-app.css
 
