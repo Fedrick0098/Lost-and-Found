@@ -166,7 +166,8 @@ CREATE TABLE private_ownership_clues (
 CREATE TABLE report_attachments (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     report_id BIGINT UNSIGNED NOT NULL,
-    storage_path VARCHAR(500) NOT NULL,
+    storage_path VARCHAR(500) NULL,
+    file_data MEDIUMBLOB NULL,
     original_name VARCHAR(255) NOT NULL,
     mime_type VARCHAR(100) NOT NULL,
     file_size BIGINT UNSIGNED NOT NULL,
