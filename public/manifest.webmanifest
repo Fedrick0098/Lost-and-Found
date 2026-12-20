@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "RUCU Lost & Found",
+  "short_name": "RUCU Lost&Found",
+  "description": "Mfumo wa kuripoti na kufuatilia vitu vilivyopotea au kupatikana RUCU.",
+  "lang": "sw-TZ",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f7f5fc",
+  "theme_color": "#6746d9",
+  "icons": [{ "src": "/assets/icons/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
