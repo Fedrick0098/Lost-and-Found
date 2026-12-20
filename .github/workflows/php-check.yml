@@ -89,7 +89,7 @@ jobs:
             sleep 1
           done
           curl --silent --show-error --fail http://127.0.0.1:8081/api/health
-          curl --silent --show-error --fail http://127.0.0.1:8081/ | grep -q "RUCU Lost &amp; Found"
+          curl --silent --show-error --fail http://127.0.0.1:8081/ | grep -q "RUCU Lost & Found"
           curl --silent --show-error --fail http://127.0.0.1:8081/manifest.webmanifest | grep -q '"start_url": "/"'
           curl --silent --show-error --fail http://127.0.0.1:8081/assets/css/app.css > /tmp/lost-found-public-app.css
           test -s /tmp/lost-found-public-app.css
