@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
 import android.graphics.BitmapFactory
+import android.graphics.drawable.GradientDrawable
 import android.widget.ImageView
 import android.graphics.Typeface
 import android.os.Bundle
@@ -41,8 +42,19 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private val swahili get() = language == "kisw"
 
+    // Keep the native app aligned with the website's default RUCU visual palette.
+    private val brandColor = 0xFF5B456E.toInt()
+    private val brandDarkColor = 0xFF42334F.toInt()
+    private val brandSoftColor = 0xFFEEE8F2.toInt()
+    private val inkColor = 0xFF28232E.toInt()
+    private val mutedColor = 0xFF706A78.toInt()
+    private val surfaceColor = 0xFFFFFDFD.toInt()
+    private val canvasColor = 0xFFF6F3F8.toInt()
+    private val lineColor = 0xFFE6DEEB.toInt()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyWindowTheme()
         showLogin()
     }
 
@@ -208,7 +220,7 @@ class MainActivity : Activity() {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(16, 12, 16, 12)
-                setBackgroundColor(0xFFF3EDF2.toInt())
+                background = roundedBackground(surfaceColor, lineColor, 16f)
             }
             card.addView(label(foundName, 17, true))
             card.addView(label(match.optString("found_description"), 14))
@@ -256,7 +268,7 @@ class MainActivity : Activity() {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(18, 14, 18, 14)
-                setBackgroundColor(0xFFF3EDF2.toInt())
+                background = roundedBackground(surfaceColor, lineColor, 16f)
             }
             val lost = item.optJSONObject("lost_report")
             val found = item.optJSONObject("found_report")
@@ -433,7 +445,7 @@ class MainActivity : Activity() {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(16, 12, 16, 12)
-                    setBackgroundColor(0xFFF3EDF2.toInt())
+                    background = roundedBackground(surfaceColor, lineColor, 16f)
                 }
                 card.addView(label(title, 17, true))
                 card.addView(label("$type · $location", 12))
@@ -476,7 +488,7 @@ class MainActivity : Activity() {
             if (groups.isEmpty()) root.addView(label(if (swahili) "Hakuna group bado." else "No groups yet.", 14))
             groups.forEach { group ->
                 val groupId = group.optInt("id")
-                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 12, 16, 12); setBackgroundColor(0xFFF3EDF2.toInt()) }
+                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 12, 16, 12); background = roundedBackground(surfaceColor, lineColor, 16f) }
                 card.addView(label(group.optString("name"), 17, true))
                 card.addView(label("${group.optInt("member_count")} members · ${group.optInt("report_count")} reports", 13))
                 card.addView(button(if (swahili) "Simamia wanachama" else "Manage members") { loadAdminGroupMembers(groupId) })
@@ -522,7 +534,7 @@ class MainActivity : Activity() {
             else for (index in 0 until members.length()) {
                 val member = members.optJSONObject(index) ?: continue
                 val memberId = member.optInt("id")
-                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 10, 14, 10); setBackgroundColor(0xFFF3EDF2.toInt()) }
+                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 10, 14, 10); background = roundedBackground(surfaceColor, lineColor, 16f) }
                 card.addView(label(member.optString("full_name"), 15, true))
                 card.addView(label(member.optString("email"), 13))
                 card.addView(button(if (swahili) "Ondoa mwanachuo" else "Remove student") {
@@ -550,7 +562,7 @@ class MainActivity : Activity() {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(16, 12, 16, 12)
-                    setBackgroundColor(if (isRead) 0xFFF3EDF2.toInt() else 0xFFECE1EB.toInt())
+                    background = roundedBackground(if (isRead) surfaceColor else brandSoftColor, lineColor, 16f)
                 }
                 card.addView(label(title, 16, true))
                 card.addView(label(message, 14))
@@ -579,7 +591,7 @@ class MainActivity : Activity() {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(16, 12, 16, 12)
-                    setBackgroundColor(0xFFF3EDF2.toInt())
+                    background = roundedBackground(surfaceColor, lineColor, 16f)
                 }
                 card.addView(label(title, 16, true))
                 card.addView(label(if (swahili) "Kitu kilichopatikana: $found" else "Found item: $found", 14))
@@ -605,7 +617,7 @@ class MainActivity : Activity() {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(16, 12, 16, 12)
-                    setBackgroundColor(0xFFF3EDF2.toInt())
+                    background = roundedBackground(surfaceColor, lineColor, 16f)
                 }
                 card.addView(label("Claim #$claimId · $statusText", 16, true))
                 card.addView(label(
@@ -870,7 +882,10 @@ class MainActivity : Activity() {
         maxLines = 5
         gravity = android.view.Gravity.TOP
         inputType = 1 or 0x00020000
-        setPadding(14, 12, 14, 12)
+        setTextColor(inkColor)
+        setHintTextColor(mutedColor)
+        background = roundedBackground(surfaceColor, lineColor, 10f)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
     }
 
     private fun <T : Any> runApi(task: () -> T, success: (T) -> Unit) {
@@ -1002,8 +1017,8 @@ class MainActivity : Activity() {
 
     private fun page() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(24, 28, 24, 24)
-        setBackgroundColor(0xFFFAF7F8.toInt())
+        setPadding(dp(20), dp(24), dp(20), dp(24))
+        setBackgroundColor(canvasColor)
     }
 
     private fun wrap(content: View) = ScrollView(this).apply {
@@ -1013,23 +1028,64 @@ class MainActivity : Activity() {
 
     private fun addBrand(parent: LinearLayout) {
         parent.addView(label("RUCU  •  LOST & FOUND", 13, true).apply {
-            setTextColor(0xFF67415F.toInt())
-            setPadding(0, 0, 0, 24)
+            setTextColor(brandColor)
+            setPadding(0, 0, 0, dp(20))
         })
     }
 
     private fun label(value: String, size: Int, bold: Boolean = false) = TextView(this).apply {
-        text = value; textSize = size.toFloat(); setTextColor(0xFF29212A.toInt())
+        text = value
+        textSize = size.toFloat()
+        setTextColor(inkColor)
         if (bold) setTypeface(typeface, Typeface.BOLD)
-        setPadding(0, 7, 0, 7)
+        setPadding(0, dp(6), 0, dp(6))
     }
 
     private fun field(hintText: String) = EditText(this).apply {
-        hint = hintText; textSize = 16f; setSingleLine(true)
-        setPadding(14, 12, 14, 12)
+        hint = hintText
+        textSize = 16f
+        setSingleLine(true)
+        setTextColor(inkColor)
+        setHintTextColor(mutedColor)
+        background = roundedBackground(surfaceColor, lineColor, 10f)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
     }
 
     private fun button(title: String, action: () -> Unit) = Button(this).apply {
-        text = title; isAllCaps = false; setOnClickListener { action() }
+        text = title
+        isAllCaps = false
+        setTextColor(0xFFFFFFFF.toInt())
+        textSize = 14f
+        minHeight = dp(48)
+        elevation = dp(1).toFloat()
+        background = roundedBackground(brandColor, brandDarkColor, 12f)
+        setPadding(dp(18), dp(10), dp(18), dp(10))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = dp(10)
+        }
+        setOnClickListener { action() }
     }
+
+    private fun applyWindowTheme() {
+        window.statusBarColor = brandDarkColor
+        window.navigationBarColor = canvasColor
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+    }
+
+    private fun roundedBackground(
+        fillColor: Int,
+        strokeColor: Int,
+        cornerRadiusDp: Float
+    ) = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        setColor(fillColor)
+        setStroke(dp(1), strokeColor)
+        cornerRadius = dp(cornerRadiusDp.toInt()).toFloat()
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 }
