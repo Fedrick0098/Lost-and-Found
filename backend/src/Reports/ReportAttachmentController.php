@@ -67,42 +67,33 @@ final class ReportAttachmentController
             JsonResponse::send(['success' => false, 'message' => 'Tumia JPG, PNG au WEBP yenye vipimo vinavyokubalika.'], 422);
         }
 
-        $directory = dirname(__DIR__, 2) . '/storage/report-attachments';
-        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+        $imageContents = file_get_contents($tmp);
+        if (!is_string($imageContents) || strlen($imageContents) !== $size) {
             $pdo->rollBack();
-            JsonResponse::send(['success' => false, 'message' => 'Sehemu ya kuhifadhi picha haipatikani.'], 503);
+            JsonResponse::send(['success' => false, 'message' => 'Imeshindikana kusoma picha.'], 500);
         }
-        $filename = bin2hex(random_bytes(24)) . '.' . $types[$mime];
-        $absolute = $directory . '/' . $filename;
-        if (!move_uploaded_file($tmp, $absolute)) {
-            $pdo->rollBack();
-            JsonResponse::send(['success' => false, 'message' => 'Imeshindikana kuhifadhi picha.'], 500);
-        }
-        @chmod($absolute, 0600);
 
         try {
             $name = basename((string) ($file['name'] ?? 'picha'));
-            $name = mb_substr(preg_replace('/[\x00-\x1F\x7F]/u', '', $name) ?: 'picha', 0, 255);
+            $name = mb_substr(preg_replace('/[\\x00-\\x1F\\x7F]/u', '', $name) ?: 'picha', 0, 255);
             $insert = $pdo->prepare(
-                'INSERT INTO report_attachments (report_id, storage_path, original_name, mime_type, file_size)
-                 VALUES (:report_id, :storage_path, :original_name, :mime_type, :file_size)'
+                'INSERT INTO report_attachments (report_id, storage_path, file_data, original_name, mime_type, file_size)
+                 VALUES (:report_id, NULL, :file_data, :original_name, :mime_type, :file_size)'
             );
-            $insert->execute([
-                'report_id' => $reportId,
-                'storage_path' => 'report-attachments/' . $filename,
-                'original_name' => $name,
-                'mime_type' => $mime,
-                'file_size' => $size,
-            ]);
+            $insert->bindValue(':report_id', $reportId, PDO::PARAM_INT);
+            $insert->bindValue(':file_data', $imageContents, PDO::PARAM_LOB);
+            $insert->bindValue(':original_name', $name, PDO::PARAM_STR);
+            $insert->bindValue(':mime_type', $mime, PDO::PARAM_STR);
+            $insert->bindValue(':file_size', $size, PDO::PARAM_INT);
+            $insert->execute();
             $attachmentId = (int) $pdo->lastInsertId();
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            @unlink($absolute);
-            error_log('Attachment metadata insert failed: ' . $exception->getMessage());
-            JsonResponse::send(['success' => false, 'message' => 'Taarifa za picha hazijahifadhiwa.'], 500);
+            error_log('Attachment database insert failed: ' . $exception->getMessage());
+            JsonResponse::send(['success' => false, 'message' => 'Picha haijahifadhiwa kwenye hifadhidata.'], 500);
         }
 
         JsonResponse::send([
@@ -115,7 +106,7 @@ final class ReportAttachmentController
     public static function show(PDO $pdo, int $reportId, int $attachmentId, array $user): void
     {
         $query = $pdo->prepare(
-            'SELECT a.storage_path, a.mime_type, r.user_id,
+            'SELECT a.storage_path, a.file_data, a.mime_type, r.user_id,
                     EXISTS (
                         SELECT 1 FROM matches m
                         INNER JOIN reports lost ON lost.id = m.lost_report_id
@@ -137,16 +128,31 @@ final class ReportAttachmentController
             JsonResponse::send(['success' => false, 'message' => 'Picha haipo au huna ruhusa ya kuiona.'], 404);
         }
 
+        header('Content-Type: ' . $row['mime_type']);
+        header('Content-Disposition: inline; filename="report-image"');
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+
+        if ($row['file_data'] !== null) {
+            $contents = $row['file_data'];
+            if (is_resource($contents)) {
+                $contents = stream_get_contents($contents);
+            }
+            if (!is_string($contents)) {
+                JsonResponse::send(['success' => false, 'message' => 'Faili la picha halipatikani.'], 404);
+            }
+            header('Content-Length: ' . strlen($contents));
+            echo $contents;
+            exit;
+        }
+
+        // Backward compatibility for attachments created before database-backed storage.
         $root = realpath(dirname(__DIR__, 2) . '/storage/report-attachments');
         $path = $root !== false ? realpath($root . '/' . basename((string) $row['storage_path'])) : false;
         if ($root === false || $path === false || !str_starts_with($path, $root . DIRECTORY_SEPARATOR) || !is_file($path)) {
             JsonResponse::send(['success' => false, 'message' => 'Faili la picha halipatikani.'], 404);
         }
-        header('Content-Type: ' . $row['mime_type']);
         header('Content-Length: ' . (string) filesize($path));
-        header('Content-Disposition: inline; filename="report-image"');
-        header('Cache-Control: private, no-store');
-        header('X-Content-Type-Options: nosniff');
         readfile($path);
         exit;
     }
