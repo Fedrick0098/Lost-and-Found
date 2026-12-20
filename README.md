@@ -52,7 +52,7 @@ For an **existing database**, take a backup first and apply only migrations that
 
 ## Production deployment checklist
 
-- Configure the web document root to `backend/public` so the front controller and public assets are served without exposing configuration files, tests, or database scripts. The host must support PHP 8.2+ (PHP 8.0+ is sufficient for the application code), PDO MySQL, and the PHP Sodium extension.
+- For EthioDeploy-style shared hosting, set the web document root to the repository's top-level `public/` directory. It contains a hosting front controller and reuses the app shell and assets from `backend/public`; application source, configuration, tests, and database scripts remain outside the public root. The host must support PHP 8.2+ (PHP 8.0+ is sufficient for the application code), PDO MySQL, and the PHP Sodium extension.
 - Provision a MySQL database and import `database/schema.sql` only when it is empty. For an existing database, use the migration guidance above and back up first.
 - Set `DATABASE_URL` to the private MySQL connection URL, or provide `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` as environment variables. Do not commit credentials.
 - Generate a random Sodium secretbox key and set it as base64 in `APP_OWNERSHIP_ENCRYPTION_KEY`. Keep the same key for the lifetime of encrypted ownership clues; changing it makes existing clues unreadable. Never use the test key from CI in production.
@@ -63,7 +63,7 @@ For an **existing database**, take a backup first and apply only migrations that
 
 ## Running the web application locally
 
-The frontend is served from `backend/public`. With XAMPP, configure `backend/public` as the Apache document root, start Apache and MySQL, then open `http://localhost/`. The application uses local Bootstrap 5.0.2 assets under `backend/public/assets/vendor`; it does not load frontend libraries from a CDN.
+The frontend is served from `backend/public` for local development. With XAMPP, configure `backend/public` as the Apache document root, start Apache and MySQL, then open `http://localhost/`. On shared hosting that requires a top-level `public/` document root, use that directory instead. The application uses local Bootstrap 5.0.2 assets under `backend/public/assets/vendor`; it does not load frontend libraries from a CDN.
 
 For PHP's built-in development server, run this from the repository root:
 
@@ -81,7 +81,7 @@ From the repository root, start PHP's built-in development server:
 php -S 127.0.0.1:8000 backend/public/index.php
 ```
 
-The API health endpoint is `GET http://127.0.0.1:8000/api/health`. It returns HTTP 200 when the database connection is available, or HTTP 503 when the API is running but the database is unavailable. For Apache/XAMPP, configure `backend/public` as the web document root and ensure `mod_rewrite` is enabled for the included `.htaccess` rules.
+The API health endpoint is `GET http://127.0.0.1:8000/api/health`. It returns HTTP 200 when the database connection is available, or HTTP 503 when the API is running but the database is unavailable. For Apache/XAMPP, configure `backend/public` as the web document root and ensure `mod_rewrite` is enabled for the included `.htaccess` rules. For shared hosting, use the top-level `public/` directory and its PHP front controller; do not rely on `.htaccess` when the host runs Nginx.
 
 This endpoint is a connectivity check only; it does not replace application-level tests.
 
@@ -159,10 +159,10 @@ Set the generated value as `APP_OWNERSHIP_ENCRYPTION_KEY` in the server environm
 
 The report request accepts `report_type` (`lost` or `found`), `category_id`, `item_name`, `description`, `incident_date` (YYYY-MM-DD), and `location`. Optional attributes are `colour`, `brand_model`, `distinctive_features`, and `approximate_time`. A lost report must include `ownership_clue`; a found report must include `custody_location`.
 
-Optional report images can be uploaded through the report attachment endpoint after report creation. JPG, PNG, and WEBP are accepted up to 5 MB each; no more than three attachments are accepted per report. The PHP `fileinfo` extension must be enabled. For a 5 MB upload limit, configure PHP with `upload_max_filesize=5M` and `post_max_size=6M` (then restart Apache/PHP). Files are stored under `backend/storage/report-attachments`, outside the public document root, and served only through the authenticated attachment route. The report owner and active Admins can view them; a Student can also view a found-report image when that report is a possible match linked to their own lost report. Ensure the PHP process can write to `backend/storage` and keep that directory in persistent backups.
+Optional report images can be uploaded through the report attachment endpoint after report creation. JPG, PNG, and WEBP are accepted up to 5 MB each; no more than three attachments are accepted per report. The PHP `fileinfo` extension must be enabled. For a 5 MB upload limit, configure PHP with `upload_max_filesize=5M` and `post_max_size=6M` (then restart Apache/PHP). New uploads are stored in the MySQL `report_attachments.file_data` column, so they survive shared hosts with ephemeral application filesystems, and are served only through the authenticated attachment route. The report owner and active Admins can view them; a Student can also view a found-report image when that report is a possible match linked to their own lost report. The backend retains a legacy filesystem fallback for older records; keep any existing `backend/storage/report-attachments` files backed up until those records have been migrated.
 
 Ownership clues are encrypted with libsodium before they are stored in `private_ownership_clues`. They are not included in report creation responses or the user's report list. The Admin-only report-detail endpoint exposes the clue only to an authenticated, active Admin.
-Reports may include one optional image uploaded after the report record is created. The attachment endpoint accepts JPG, PNG, or WEBP images up to 5 MB, verifies the actual image MIME type, and stores files under `backend/storage/report-attachments` rather than the public web root. Direct web access to `backend/storage` is denied. The report owner and active Admins can view the attachment through the authenticated image endpoint. Ensure the PHP `fileinfo` extension is enabled and that the application process can write to `backend/storage`.
+Reports may include one optional image uploaded after the report record is created. The attachment endpoint accepts JPG, PNG, or WEBP images up to 5 MB, verifies the actual image MIME type, and stores new file contents in MySQL rather than the public web root. Direct web access to `backend/storage` is denied. The report owner and active Admins can view the attachment through the authenticated image endpoint. Ensure the PHP `fileinfo` extension is enabled and that the application process can write to `backend/storage`.
 
 
 ## Matching Engine
