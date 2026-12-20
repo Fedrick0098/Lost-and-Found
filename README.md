@@ -17,6 +17,7 @@ A responsive, centralized platform for reporting lost and found items, identifyi
 - The server enforces role permissions; frontend hiding is not a security boundary.
 - External messaging outages must not interrupt reporting or matching.
 - Deliver the web platform as an installable Progressive Web App (PWA) for supported mobile devices, without requiring paid app-store services.
+- Keep the architecture modular and avoid unnecessary microservices or unrelated features.
 
 ### Mobile applications
 
@@ -26,7 +27,6 @@ The project includes two mobile access options that use the same PHP API and MyS
 - **Native Android application:** an Android Studio project is included under `android/`, implemented in Kotlin. It connects to the same backend and database; configure its API base URL for the target deployment before building an APK. The repository's Android workflow validates the native project. A debug APK is a testing build, not a Play Store release.
 
 Both mobile options must use HTTPS in production. The native app's development cleartext setting is not intended for production.
-- Keep the architecture modular and avoid unnecessary microservices or unrelated features.
 
 ## Initial setup
 
