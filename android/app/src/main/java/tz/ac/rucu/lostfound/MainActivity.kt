@@ -49,7 +49,6 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == attachmentPickerRequest && resultCode == RESULT_OK) {
             selectedAttachmentUri = data?.data
-            selectedAttachmentBytes = null
             showAttachmentPreview()
             status.text = if (selectedAttachmentUri != null) {
                 if (swahili) "Picha imechaguliwa. Itapakiwa pamoja na ripoti." else "Image selected. It will upload with the report."
