@@ -117,6 +117,49 @@ class ApiClient(baseUrl: String) {
         }
     }
 
+    /** Fetches a protected report image using the signed-in session cookie. */
+    fun downloadReportAttachment(reportId: Int, attachmentId: Int): ByteArray {
+        require(reportId > 0 && attachmentId > 0) { "Namba ya picha si sahihi." }
+        require(root.startsWith("https://") || root.startsWith("http://10.0.2.2") ||
+            root.startsWith("http://localhost") || root.startsWith("http://127.0.0.1")) {
+            "Tumia HTTPS. HTTP inaruhusiwa kwa localhost wakati wa majaribio pekee."
+        }
+
+        val connection = (URL("$root/api/reports/$reportId/attachments/$attachmentId")
+            .openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            setRequestProperty("Accept", "image/jpeg, image/png, image/webp")
+        }
+
+        try {
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                val message = connection.errorStream?.bufferedReader(Charsets.UTF_8)
+                    ?.use { it.readText() }
+                    ?.let { raw -> runCatching { JSONObject(raw).optString("message") }.getOrNull() }
+                    .orEmpty()
+                throw IllegalStateException(
+                    message.ifBlank { "Picha haikupatikana (HTTP $responseCode)." }
+                )
+            }
+
+            val contentType = connection.contentType.orEmpty().substringBefore(';').trim()
+            require(contentType in setOf("image/jpeg", "image/png", "image/webp")) {
+                "Server haikurudisha faili la picha linalotambulika."
+            }
+
+            val bytes = connection.inputStream.use { it.readBytes() }
+            require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) {
+                "Ukubwa wa picha haukubaliki."
+            }
+            return bytes
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun createReport(body: JSONObject): JSONObject {
         val token = csrfToken ?: getCsrfToken()
         return request("POST", "/api/reports", body, token)
