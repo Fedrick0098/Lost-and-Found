@@ -43,7 +43,7 @@ jobs:
           extensions: mbstring, pdo_mysql
 
       - name: Validate PHP syntax
-        run: find backend -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find backend public -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Run matching engine unit tests
         run: php backend/tests/MatchingServiceTest.php
@@ -76,6 +76,23 @@ jobs:
           node backend/tests/BrowserSmokeE2E.mjs /tmp/lost-found-http-fixture.json
           mysql -h 127.0.0.1 -uroot -pintegration-test-password lost_and_found -e "DELETE FROM rate_limit_buckets; DELETE FROM system_settings WHERE setting_key = 'matching'"
           node backend/tests/HttpWorkflowE2E.mjs /tmp/lost-found-http-fixture.json
+
+      - name: Verify shared-hosting public entrypoint
+        run: |
+          php -S 127.0.0.1:8081 -t public public/index.php > /tmp/lost-found-public-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8081/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --silent --show-error --fail http://127.0.0.1:8081/api/health
+          curl --silent --show-error --fail http://127.0.0.1:8081/ | grep -q "RUCU Lost &amp; Found"
+          curl --silent --show-error --fail http://127.0.0.1:8081/manifest.webmanifest | grep -q '"start_url": "/"'
+          curl --silent --show-error --fail http://127.0.0.1:8081/assets/css/app.css > /tmp/lost-found-public-app.css
+          test -s /tmp/lost-found-public-app.css
 
       - name: Validate frontend JavaScript syntax
         run: node --check backend/public/assets/js/app.js
