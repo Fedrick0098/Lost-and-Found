@@ -2,6 +2,8 @@ package tz.ac.rucu.lostfound
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
@@ -10,6 +12,7 @@ import android.graphics.BitmapFactory
 import android.widget.ImageView
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Build
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -32,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var attachmentPreview: ImageView
     private val attachmentPickerRequest = 4102
     private val cameraRequest = 4103
+    private val cameraPermissionRequest = 4104
     private lateinit var root: LinearLayout
     private lateinit var status: TextView
     private val swahili get() = language == "kisw"
@@ -71,6 +75,26 @@ class MainActivity : Activity() {
         }
     }
 
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        if (requestCode == cameraPermissionRequest) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                launchCameraCapture()
+            } else {
+                status.text = if (swahili) {
+                    "Ruhusa ya kuhifadhi picha inahitajika kwenye Android ya zamani."
+                } else {
+                    "Storage permission is required for camera capture on older Android versions."
+                }
+            }
+        }
+    }
 
     override fun onDestroy() {
         executor.shutdown()
@@ -731,6 +755,16 @@ class MainActivity : Activity() {
     }
 
     private fun launchCameraCapture() {
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                cameraPermissionRequest
+            )
+            return
+        }
+
         val fileDetails = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, "rucu-evidence-${System.currentTimeMillis()}.jpg")
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
@@ -819,7 +853,7 @@ class MainActivity : Activity() {
         val targetHeight = 900
         var sampleSize = 1
 
-        while (width / (sampleSize * 2) >= targetWidth &&
+        while (width / (sampleSize * 2) >= targetWidth ||
             height / (sampleSize * 2) >= targetHeight
         ) {
             sampleSize *= 2
