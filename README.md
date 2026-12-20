@@ -35,7 +35,9 @@ Both mobile options must use HTTPS in production. The native app's development c
 3. Copy `backend/config/database.example.php` to `backend/config/local.php` and adjust the database credentials.
 4. The PHP application uses PDO. Ensure the `pdo_mysql` extension is enabled.
 
-The initial database schema is a foundation. For an existing database, apply any missing earlier migrations first. Then run `database/migrations/004_consolidate_officer_into_admin.sql` once to move existing Officer accounts into Admin, followed by `database/migrations/005_create_whatsapp_share_logs.sql` for share history and `database/migrations/006_create_whatsapp_groups.sql` for the optional WhatsApp group directory and `database/migrations/007_create_platform_groups.sql` for centralized in-app groups, then `database/migrations/008_create_platform_group_member_exclusions.sql` for persistent Admin removals from automatic group membership, `database/migrations/009_create_rate_limit_buckets.sql` for API rate limiting, and `database/migrations/010_create_system_settings.sql` for Admin-managed Matching Engine settings; do not re-import the full schema. Fresh databases created from the updated `database/schema.sql` already include the WhatsApp directory, share-history tables, internal platform groups and membership exclusions, rate-limit buckets, and system settings, and have only Student and Admin roles. The Admin WhatsApp workspace prepares public-safe messages, opens WhatsApp for manual group selection, and records the group name when an Admin confirms sharing. It does not send messages automatically or verify WhatsApp delivery. Admins can register and remove group entries in the system; this does not create or delete the actual WhatsApp groups. Removing an entry leaves historical share records intact.
+For a **new, empty database**, import `database/schema.sql` once. It already includes the current tables, Student and Admin roles, internal groups, rate limiting, Matching Engine settings, and MySQL-backed report attachments (`file_data`). Do not run the historical migrations on top of this fresh schema.
+
+For an **existing database**, take a backup first and apply only migrations that are missing, in numerical order, after checking the current schema. Migrations `004`–`010` update older installations for the Admin role, WhatsApp history, internal groups, membership exclusions, rate limiting, and Matching Engine settings. Migration `011_store_report_attachments_in_mysql.sql` is only for an older database whose `report_attachments` table does not yet have `file_data`; do not run it on a fresh database created from the current schema or it will try to add a column that already exists. Never re-import the full schema into a database containing real records. The Admin WhatsApp workspace prepares public-safe messages, opens WhatsApp for manual group selection, and records the group name when an Admin confirms sharing. It does not send messages automatically or verify WhatsApp delivery. Admins can register and remove group entries in the system; this does not create or delete the actual WhatsApp groups. Removing an entry leaves historical share records intact.
 
 
 ## Centralized in-app groups
@@ -47,6 +49,17 @@ The initial database schema is a foundation. For an existing database, apply any
 - The Matching Intelligence Engine searches the central reports table, not just one group. It can therefore identify a possible match even when the lost and found reports appear in different groups.
 - Deleting an internal group removes its memberships and group-feed links, but does not delete the central reports or matching records.
 - These are in-app groups, not WhatsApp groups. The separate WhatsApp feature remains an optional manual sharing workflow and is not required for reporting or matching.
+
+## Production deployment checklist
+
+- Configure the web document root to `backend/public` so the front controller and public assets are served without exposing configuration files, tests, or database scripts. The host must support PHP 8.2+ (PHP 8.0+ is sufficient for the application code), PDO MySQL, and the PHP Sodium extension.
+- Provision a MySQL database and import `database/schema.sql` only when it is empty. For an existing database, use the migration guidance above and back up first.
+- Set `DATABASE_URL` to the private MySQL connection URL, or provide `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` as environment variables. Do not commit credentials.
+- Generate a random Sodium secretbox key and set it as base64 in `APP_OWNERSHIP_ENCRYPTION_KEY`. Keep the same key for the lifetime of encrypted ownership clues; changing it makes existing clues unreadable. Never use the test key from CI in production.
+- Set `APP_FORCE_SECURE_COOKIES=true` when the site is served over HTTPS. Use HTTPS for both the website and the Android API endpoint.
+- Create the first Admin through the CLI-only `backend/bin/create-admin.php` using temporary `ADMIN_BOOTSTRAP_NAME`, `ADMIN_BOOTSTRAP_EMAIL`, and `ADMIN_BOOTSTRAP_PASSWORD` environment variables. The script refuses to create a second Admin. If the host does not provide a secure CLI or deployment command, do not expose this script as a web route; arrange a secure one-time database bootstrap before opening registration.
+- Verify `GET /api/health`, then test registration, login, report submission, attachment upload/download, cross-group matching, notifications, claims, Admin review, and handover before sharing the production URL.
+- The Android app stores its API URL in its sign-in screen. Configure it with the deployed HTTPS origin before testing the APK against production.
 
 ## Running the web application locally
 
