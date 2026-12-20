@@ -231,7 +231,7 @@ class MainActivity : Activity() {
                     showClaimForm(matchId, foundName)
                 })
             }
-            root.addView(card)
+            root.addView(card, cardLayoutParams())
         }
         setContentView(wrap(root))
     }
@@ -285,7 +285,7 @@ class MainActivity : Activity() {
                     showReportDetails(item)
                 })
             }
-            root.addView(card)
+            root.addView(card, cardLayoutParams())
         }
         status = label("", 13); root.addView(status)
         setContentView(wrap(root))
@@ -450,7 +450,7 @@ class MainActivity : Activity() {
                 card.addView(label(title, 17, true))
                 card.addView(label("$type · $location", 12))
                 card.addView(label(details, 14))
-                root.addView(card)
+                root.addView(card, cardLayoutParams())
             }
             setContentView(wrap(root))
         }
@@ -502,7 +502,7 @@ class MainActivity : Activity() {
                         }
                         .show()
                 })
-                root.addView(card)
+                root.addView(card, cardLayoutParams())
             }
             status = label("", 13); root.addView(status)
             setContentView(wrap(root))
@@ -540,7 +540,7 @@ class MainActivity : Activity() {
                 card.addView(button(if (swahili) "Ondoa mwanachuo" else "Remove student") {
                     runApi({ api!!.removePlatformGroupMember(groupId, memberId) }) { loadAdminGroupMembers(groupId) }
                 })
-                root.addView(card)
+                root.addView(card, cardLayoutParams())
             }
             setContentView(wrap(root))
             busy(false)
@@ -570,7 +570,7 @@ class MainActivity : Activity() {
                     busy(true)
                     runApi({ api!!.markNotificationRead(notificationId) }) { loadNotifications() }
                 })
-                root.addView(card)
+                root.addView(card, cardLayoutParams())
             }
             setContentView(wrap(root))
         }
@@ -597,7 +597,7 @@ class MainActivity : Activity() {
                 card.addView(label(if (swahili) "Kitu kilichopatikana: $found" else "Found item: $found", 14))
                 card.addView(label(if (swahili) "Hali: $statusText" else "Status: $statusText", 13))
                 claim.optString("decision_reason").takeIf { it.isNotBlank() }?.let { card.addView(label(it, 13)) }
-                root.addView(card)
+                root.addView(card, cardLayoutParams())
             }
             setContentView(wrap(root))
         }
@@ -632,7 +632,7 @@ class MainActivity : Activity() {
                 card.addView(button(if (swahili) "Fungua uhakiki" else "Review claim") {
                     loadAdminClaimDetail(claimId)
                 })
-                root.addView(card)
+                root.addView(card, cardLayoutParams())
             }
             setContentView(wrap(root))
         }
@@ -1067,6 +1067,13 @@ class MainActivity : Activity() {
             bottomMargin = dp(10)
         }
         setOnClickListener { action() }
+    }
+
+    private fun cardLayoutParams() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply {
+        bottomMargin = dp(12)
     }
 
     private fun applyWindowTheme() {
