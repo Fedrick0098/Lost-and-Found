@@ -20,6 +20,13 @@ use App\Matching\MatchingSettingsController;
 use App\Matching\MemberMatchController;
 use App\Groups\PlatformGroupController;
 
+// Load private host configuration before starting sessions so HTTPS cookie
+// settings and database secrets are available to every request.
+$localConfig = __DIR__ . '/../config/local.php';
+if (is_file($localConfig)) {
+    require_once $localConfig;
+}
+
 require_once __DIR__ . '/../src/Http/JsonResponse.php';
 require_once __DIR__ . '/../src/Http/Request.php';
 require_once __DIR__ . '/../src/Security/SessionManager.php';
