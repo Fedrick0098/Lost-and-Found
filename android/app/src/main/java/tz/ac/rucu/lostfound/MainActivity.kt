@@ -108,18 +108,32 @@ class MainActivity : Activity() {
         addBrand(root)
         root.addView(label(if (swahili) "Karibu RUCU Lost & Found" else "Welcome to RUCU Lost & Found", 24, true))
         root.addView(label(if (swahili) "Ingia kwa kutumia akaunti yako ya chuo." else "Sign in with your university account.", 14))
+        val configuredServer = BuildConfig.API_BASE_URL.trim().trimEnd('/')
         val server = field("API URL, mfano https://your-domain.com").apply {
-            setText(prefs.getString("api_url", ""))
+            setText(if (configuredServer.isNotBlank()) configuredServer else prefs.getString("api_url", ""))
+            if (configuredServer.isNotBlank()) visibility = View.GONE
+        }
+        if (configuredServer.isNotBlank()) {
+            root.addView(label(
+                if (swahili) "Huduma ya RUCU imewekwa tayari." else "RUCU service is configured.",
+                12
+            ))
         }
         val email = field(if (swahili) "Barua pepe" else "Email").apply { inputType = 33 }
         val password = field(if (swahili) "Nenosiri" else "Password").apply { inputType = 129 }
-        root.addView(server); root.addView(email); root.addView(password)
+        if (configuredServer.isBlank()) root.addView(server)
+        root.addView(email); root.addView(password)
         status = label("", 13)
         root.addView(status)
         root.addView(button(if (swahili) "Ingia" else "Sign in") {
-            val url = server.text.toString().trim().trimEnd('/')
+            val url = if (configuredServer.isNotBlank()) configuredServer
+                else server.text.toString().trim().trimEnd('/')
             if (url.isBlank() || email.text.isBlank() || password.text.isBlank()) {
-                status.text = if (swahili) "Jaza API URL, barua pepe na nenosiri." else "Enter API URL, email and password."
+                status.text = if (swahili) {
+                    "Jaza barua pepe na nenosiri. Anwani ya huduma bado haijawekwa."
+                } else {
+                    "Enter email and password. The service address is not configured yet."
+                }
                 return@button
             }
             prefs.edit().putString("api_url", url).apply()
