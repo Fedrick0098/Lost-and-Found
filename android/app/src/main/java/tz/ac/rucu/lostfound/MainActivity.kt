@@ -497,7 +497,13 @@ class MainActivity : Activity() {
                 card.addView(button(if (swahili) "Futa group" else "Delete group") {
                     AlertDialog.Builder(this)
                         .setTitle(if (swahili) "Futa group?" else "Delete this group?")
-                        .setMessage(if (swahili) "Wanachama na viungo vya group vitaondolewa, lakini ripoti kuu zitabaki salama." else "Group memberships and feed links will be removed, but central reports will remain safe.")
+                        .setMessage(
+                        if (swahili) {
+                            "Wanachama na viungo vya group vitaondolewa, lakini ripoti kuu zitabaki salama."
+                        } else {
+                            "Group memberships and feed links will be removed, but central reports will remain safe."
+                        }
+                    )
                         .setNegativeButton(if (swahili) "Ghairi" else "Cancel", null)
                         .setPositiveButton(if (swahili) "Futa" else "Delete") { _, _ ->
                             runApi({ api!!.deletePlatformGroup(groupId) }) { loadAdminGroups() }
@@ -521,14 +527,24 @@ class MainActivity : Activity() {
             root = page(); addBrand(root)
             root.addView(label((if (swahili) "Wanachama: " else "Members: ") + group.optString("name"), 22, true))
             root.addView(button(if (swahili) "Rudi kwenye makundi" else "Back to groups") { loadAdminGroups() })
-            val students = if (available == null) emptyList() else (0 until available.length()).mapNotNull { available.optJSONObject(it) }
+            val students = if (available == null) {
+                emptyList()
+            } else {
+                (0 until available.length()).mapNotNull { index ->
+                    available.optJSONObject(index)
+                }
+            }
             if (students.isNotEmpty()) {
                 val picker = Spinner(this)
                 picker.adapter = spinnerAdapter(students.map { "${it.optString("full_name")} · ${it.optString("email")}" })
                 root.addView(picker)
                 root.addView(button(if (swahili) "Ongeza mwanachuo" else "Add student") {
                     val studentId = students.getOrNull(picker.selectedItemPosition)?.optInt("id") ?: 0
-                    if (studentId > 0) runApi({ api!!.addPlatformGroupMember(groupId, studentId) }) { loadAdminGroupMembers(groupId) }
+                    if (studentId > 0) {
+                        runApi({ api!!.addPlatformGroupMember(groupId, studentId) }) {
+                            loadAdminGroupMembers(groupId)
+                        }
+                    }
                 })
             } else root.addView(label(if (swahili) "Hakuna mwanachuo mwingine wa kuongeza." else "No other students available to add.", 14))
             root.addView(label(if (swahili) "Wanachama waliopo" else "Current members", 18, true))
@@ -572,7 +588,11 @@ class MainActivity : Activity() {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(16, 12, 16, 12)
-                    background = roundedBackground(if (isRead) AppTheme.surfaceColor else AppTheme.brandSoftColor, AppTheme.lineColor, 16f)
+                    background = roundedBackground(
+                        if (isRead) AppTheme.surfaceColor else AppTheme.brandSoftColor,
+                        AppTheme.lineColor,
+                        16f
+                    )
                 }
                 card.addView(label(title, 16, true))
                 card.addView(label(message, 14))
@@ -710,7 +730,13 @@ class MainActivity : Activity() {
             root.addView(button(if (swahili) "Thibitisha makabidhiano" else "Record handover") {
                 AlertDialog.Builder(this)
                     .setTitle(if (swahili) "Thibitisha makabidhiano?" else "Confirm handover?")
-                    .setMessage(if (swahili) "Endelea tu baada ya kumpa mmiliki halisi kitu. Hatua hii itafunga kesi." else "Continue only after the item has physically been returned to its rightful owner. This action closes the case.")
+                    .setMessage(
+                        if (swahili) {
+                            "Endelea tu baada ya kumpa mmiliki halisi kitu. Hatua hii itafunga kesi."
+                        } else {
+                            "Continue only after the item has physically been returned to its rightful owner. This action closes the case."
+                        }
+                    )
                     .setNegativeButton(if (swahili) "Ghairi" else "Cancel", null)
                     .setPositiveButton(if (swahili) "Thibitisha" else "Confirm") { _, _ ->
                         busy(true)
@@ -765,8 +791,14 @@ class MainActivity : Activity() {
             val location = field(if (swahili) "Mahali kilipopotea/kupatikana" else "Incident location")
             val colour = field(if (swahili) "Rangi (hiari)" else "Colour (optional)")
             val brand = field(if (swahili) "Brand/model (hiari)" else "Brand/model (optional)")
-            val clue = multilineField(if (swahili) "Siri ya umiliki (kwa ripoti ya kilichopotea)" else "Private ownership clue (lost items)")
-            val custody = field(if (swahili) "Mahali kitu kilipohifadhiwa (kwa kilichopatikana)" else "Custody location (found items)")
+            val clue = multilineField(
+                if (swahili) "Siri ya umiliki (kwa ripoti ya kilichopotea)"
+                else "Private ownership clue (lost items)"
+            )
+            val custody = field(
+                if (swahili) "Mahali kitu kilipohifadhiwa (kwa kilichopatikana)"
+                else "Custody location (found items)"
+            )
 
             listOf(
                 reportType, category, itemName, description, incidentDate,
