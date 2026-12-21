@@ -1,4 +1,4 @@
-package tz.ac.ru.lostfound
+package tz.ac.rucu.lostfound
 
 /**
  * Calculates a power-of-two sample size for memory-friendly image previews.
