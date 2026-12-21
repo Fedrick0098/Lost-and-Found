@@ -11,6 +11,23 @@ class ApiClient(baseUrl: String) {
     private val root = baseUrl.trim().trimEnd('/')
     private var csrfToken: String? = null
 
+    /**
+     * Production requests must use HTTPS.
+     * Plain HTTP is allowed only for local development servers.
+     */
+    private fun validateApiUrl() {
+        val isSecureUrl = root.startsWith("https://")
+        val isLocalDevelopmentUrl = listOf(
+            "http://10.0.2.2",
+            "http://localhost",
+            "http://127.0.0.1"
+        ).any(root::startsWith)
+
+        require(isSecureUrl || isLocalDevelopmentUrl) {
+            "Tumia HTTPS. HTTP inaruhusiwa kwa localhost wakati wa majaribio pekee."
+        }
+    }
+
     companion object {
         @Suppress("unused")
         private val cookies = CookieManager().apply {
@@ -30,14 +47,29 @@ class ApiClient(baseUrl: String) {
     fun currentUser(): JSONObject = request("GET", "/api/auth/me").optJSONObject("user")
         ?: throw IllegalStateException("Akaunti haijapatikana.")
 
-    fun loadStudentReports() = list(request("GET", "/api/reports/mine").optJSONArray("reports"))
-    fun loadStudentMatches() = list(request("GET", "/api/matches/mine").optJSONArray("matches"))
-    fun loadAdminReports() = list(request("GET", "/api/officer/reports").optJSONArray("reports"))
-    fun loadAdminMatches() = list(request("GET", "/api/officer/matches").optJSONArray("matches"))
-    fun loadCategories() = list(request("GET", "/api/reports/categories").optJSONArray("categories"))
-    fun loadNotifications() = list(request("GET", "/api/notifications").optJSONArray("notifications"))
-    fun loadGroups() = list(request("GET", "/api/groups").optJSONArray("groups"))
-    fun loadCourses() = list(request("GET", "/api/courses").optJSONArray("courses"))
+    fun loadStudentReports() =
+        list(request("GET", "/api/reports/mine").optJSONArray("reports"))
+
+    fun loadStudentMatches() =
+        list(request("GET", "/api/matches/mine").optJSONArray("matches"))
+
+    fun loadAdminReports() =
+        list(request("GET", "/api/officer/reports").optJSONArray("reports"))
+
+    fun loadAdminMatches() =
+        list(request("GET", "/api/officer/matches").optJSONArray("matches"))
+
+    fun loadCategories() =
+        list(request("GET", "/api/reports/categories").optJSONArray("categories"))
+
+    fun loadNotifications() =
+        list(request("GET", "/api/notifications").optJSONArray("notifications"))
+
+    fun loadGroups() =
+        list(request("GET", "/api/groups").optJSONArray("groups"))
+
+    fun loadCourses() =
+        list(request("GET", "/api/courses").optJSONArray("courses"))
     fun createPlatformGroup(name: String, description: String, courseId: Int?): JSONObject {
         val body = JSONObject().put("name", name.trim()).put("description", description.trim())
         body.put("course_id", courseId ?: JSONObject.NULL)
@@ -77,10 +109,7 @@ class ApiClient(baseUrl: String) {
         require(reportId > 0) { "Namba ya ripoti si sahihi." }
         require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "Picha lazima iwe chini ya MB 5." }
         require(mimeType in setOf("image/jpeg", "image/png", "image/webp")) { "Tumia JPG, PNG au WEBP." }
-        require(root.startsWith("https://") || root.startsWith("http://10.0.2.2") ||
-            root.startsWith("http://localhost") || root.startsWith("http://127.0.0.1")) {
-            "Tumia HTTPS. HTTP inaruhusiwa kwa localhost wakati wa majaribio pekee."
-        }
+        validateApiUrl()
         val token = csrfToken ?: getCsrfToken()
         val boundary = "----RUCU${java.util.UUID.randomUUID().toString().replace("-", "")}"
         val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "picha" }
@@ -120,10 +149,7 @@ class ApiClient(baseUrl: String) {
     /** Fetches a protected report image using the signed-in session cookie. */
     fun downloadReportAttachment(reportId: Int, attachmentId: Int): ByteArray {
         require(reportId > 0 && attachmentId > 0) { "Namba ya picha si sahihi." }
-        require(root.startsWith("https://") || root.startsWith("http://10.0.2.2") ||
-            root.startsWith("http://localhost") || root.startsWith("http://127.0.0.1")) {
-            "Tumia HTTPS. HTTP inaruhusiwa kwa localhost wakati wa majaribio pekee."
-        }
+        validateApiUrl()
 
         val connection = (URL("$root/api/reports/$reportId/attachments/$attachmentId")
             .openConnection() as HttpURLConnection).apply {
@@ -184,10 +210,7 @@ class ApiClient(baseUrl: String) {
         body: JSONObject? = null,
         csrf: String? = null
     ): JSONObject {
-        require(root.startsWith("https://") || root.startsWith("http://10.0.2.2") ||
-            root.startsWith("http://localhost") || root.startsWith("http://127.0.0.1")) {
-            "Tumia HTTPS. HTTP inaruhusiwa kwa localhost wakati wa majaribio pekee."
-        }
+        validateApiUrl()
         val connection = (URL(root + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 15_000
