@@ -9,9 +9,10 @@ Use the EthioDeploy Free PHP plan as the first deployment target:
 - PHP 8.2 or newer, PDO MySQL and Sodium are required.
 - Add the MySQL service from the hosting dashboard.
 - Select this repository and the `feat/project-foundation` branch.
-- Set the web document root to the repository's top-level `public/` directory.
-- The free plan sleeps after inactivity; the first request after sleep may take longer.
+- EthioDeploy automatically serves the repository's top-level `public/` directory when it finds `public/index.php`; this project is already structured for that.
+- The free plan includes a 512 MB MySQL database and 256 MB application memory. The app and database sleep after 30 minutes without traffic, so the first request after sleep may take longer.
 - The free plan does not provide SSH or a server-side file manager. The first Admin is therefore created with the SQL editor workflow below, not by exposing the CLI bootstrap script.
+- The host uses nginx and ignores `.htaccess`; URL routing is handled by `public/index.php`.
 
 Do not use a static GitHub Pages or Vercel frontend preview as the API URL. Those do not run this PHP backend or connect to its MySQL database.
 
@@ -22,7 +23,7 @@ Do not use a static GitHub Pages or Vercel frontend preview as the API URL. Thos
 3. Choose branch `feat/project-foundation` for the test deployment. Do not deploy `main`.
 4. Set the document root to `public`.
 5. Add the MySQL database addon and wait until the database reports ready.
-6. Copy the database host, port, name, username and password from the private dashboard.
+6. The MySQL addon supplies a private `DATABASE_URL` environment variable to the PHP app. The backend already reads this value; you do not need to copy database credentials into source files.
 
 The file `database/hosted-schema.sql` is intended for a database that the hosting provider has already created. Import it once into that empty database using the provider's SQL editor. Do not import it into a database containing existing data.
 
@@ -30,13 +31,10 @@ The file `database/hosted-schema.sql` is intended for a database that the hostin
 
 Add these environment variables in the site's private environment settings:
 
-- `DB_HOST`: MySQL hostname supplied by the host.
-- `DB_PORT`: MySQL port supplied by the host (usually `3306`).
-- `DB_NAME`: database name supplied by the host.
-- `DB_USER`: database username supplied by the host.
-- `DB_PASS`: database password supplied by the host.
 - `APP_OWNERSHIP_ENCRYPTION_KEY`: a new, persistent base64 Sodium secretbox key.
 - `APP_FORCE_SECURE_COOKIES`: `true`.
+
+The MySQL addon sets `DATABASE_URL` automatically. Only if a different host does not provide `DATABASE_URL`, set the five `DB_*` values (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`) instead.
 
 Generate the encryption key on a trusted local computer with PHP:
 
