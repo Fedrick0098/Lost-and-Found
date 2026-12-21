@@ -11,12 +11,14 @@ $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $requestPath = is_string($requestPath) ? rawurldecode($requestPath) : '/';
 
-if ($requestPath === '/') {
-    if (PHP_SAPI === 'cli-server' && $method === 'GET') {
-        header('Content-Type: text/html; charset=utf-8');
+if ($requestPath === '/' && ($method === 'GET' || $method === 'HEAD')) {
+    header('Content-Type: text/html; charset=utf-8');
+
+    if ($method === 'GET') {
         readfile(__DIR__ . '/index.html');
-        exit;
     }
+
+    exit;
 } elseif (($method === 'GET' || $method === 'HEAD') && !str_contains($requestPath, "\0")) {
     $publicRoot = realpath(__DIR__);
     $backendPublicRoot = realpath(__DIR__ . '/../backend/public');
