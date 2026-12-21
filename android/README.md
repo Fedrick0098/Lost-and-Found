@@ -29,8 +29,14 @@ The debug APK is generated at app/build/outputs/apk/debug/app-debug.apk. GitHub 
 
 ## API URL
 
-Enter the deployed HTTPS application origin in the app, for example https://lostfound.example.edu (do not include /api).
+For a deployment build, configure the HTTPS application origin at build time. The app then hides the API URL field on the login screen:
 
-For Android Emulator testing against a PHP server running on the development computer, use http://10.0.2.2:8000. Debug builds permit this local HTTP route; release builds require HTTPS. A physical phone must use the computer's reachable LAN address and a properly configured HTTPS endpoint for release testing.
+```powershell
+$env:API_BASE_URL = "https://your-deployed-domain.example"
+gradle assembleDebug
+Remove-Item Env:API_BASE_URL
+```
 
-The API URL is saved locally on the device. No passwords or API secrets are written to source code.
+The value can also be supplied as a Gradle property: `-PAPI_BASE_URL=https://your-deployed-domain.example`. Do not include `/api` at the end. The API origin is public configuration, not a secret.
+
+If no build-time URL is supplied, the login screen keeps the manual API URL field and remembers the last URL on the device. For Android Emulator testing against a PHP server running on the development computer, use `http://10.0.2.2:8000`. Debug builds permit this local HTTP route; release builds require HTTPS. A physical phone must use a reachable HTTPS endpoint.
