@@ -234,8 +234,8 @@ class ApiClient(baseUrl: String) {
         validateApiUrl()
         val connection = (URL(root + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
-            connectTimeout = 15_000
-            readTimeout = 20_000
+            connectTimeout = CONNECTION_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
             setRequestProperty("Accept", "application/json")
             if (body != null) {
                 doOutput = true
