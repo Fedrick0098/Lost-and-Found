@@ -459,7 +459,11 @@ class MainActivity : Activity() {
             course.adapter = spinnerAdapter(listOf(if (swahili) "Chuo kizima" else "University-wide"))
             root.addView(name); root.addView(description); root.addView(course)
             runApi({ api!!.loadCourses() }) { courses ->
-                val names = listOf(if (swahili) "Chuo kizima" else "University-wide") + courses.map { "${it.optString("code")} — ${it.optString("name")}" }
+                val universityWideLabel = if (swahili) "Chuo kizima" else "University-wide"
+                val courseLabels = courses.map { course ->
+                    "${course.optString("code")} — ${course.optString("name")}"
+                }
+                val names = listOf(universityWideLabel) + courseLabels
                 courseIds = listOf(null) + courses.map { it.optInt("id") }
                 course.adapter = spinnerAdapter(names)
             }
@@ -478,7 +482,15 @@ class MainActivity : Activity() {
             if (groups.isEmpty()) root.addView(label(if (swahili) "Hakuna group bado." else "No groups yet.", 14))
             groups.forEach { group ->
                 val groupId = group.optInt("id")
-                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 12, 16, 12); background = roundedBackground(AppTheme.surfaceColor, AppTheme.lineColor, 16f) }
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(16, 12, 16, 12)
+                    background = roundedBackground(
+                        AppTheme.surfaceColor,
+                        AppTheme.lineColor,
+                        16f
+                    )
+                }
                 card.addView(label(group.optString("name"), 17, true))
                 card.addView(label("${group.optInt("member_count")} members · ${group.optInt("report_count")} reports", 13))
                 card.addView(button(if (swahili) "Simamia wanachama" else "Manage members") { loadAdminGroupMembers(groupId) })
@@ -524,7 +536,15 @@ class MainActivity : Activity() {
             else for (index in 0 until members.length()) {
                 val member = members.optJSONObject(index) ?: continue
                 val memberId = member.optInt("id")
-                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 10, 14, 10); background = roundedBackground(AppTheme.surfaceColor, AppTheme.lineColor, 16f) }
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(14, 10, 14, 10)
+                    background = roundedBackground(
+                        AppTheme.surfaceColor,
+                        AppTheme.lineColor,
+                        16f
+                    )
+                }
                 card.addView(label(member.optString("full_name"), 15, true))
                 card.addView(label(member.optString("email"), 13))
                 card.addView(button(if (swahili) "Ondoa mwanachuo" else "Remove student") {
