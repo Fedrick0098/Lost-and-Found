@@ -2,6 +2,7 @@ package tz.ac.rucu.lostfound
 
 import org.json.JSONObject
 import java.net.CookieManager
+import java.net.URI
 import java.net.CookiePolicy
 import java.net.HttpURLConnection
 import java.net.URL
@@ -16,14 +17,22 @@ class ApiClient(baseUrl: String) {
      * Plain HTTP is allowed only for local development servers.
      */
     private fun validateApiUrl() {
-        val isSecureUrl = root.startsWith("https://")
-        val isLocalDevelopmentUrl = listOf(
-            "http://10.0.2.2",
-            "http://localhost",
-            "http://127.0.0.1"
-        ).any(root::startsWith)
+        val apiUri = try {
+            URI(root)
+        } catch (_: Exception) {
+            throw IllegalArgumentException("Anwani ya API si sahihi.")
+        }
 
-        require(isSecureUrl || isLocalDevelopmentUrl) {
+        val scheme = apiUri.scheme?.lowercase()
+        val host = apiUri.host?.lowercase()
+        val usesHttps = scheme == "https"
+        val usesAllowedLocalHttp = scheme == "http" && host in setOf(
+            "10.0.2.2",
+            "localhost",
+            "127.0.0.1"
+        )
+
+        require(apiUri.rawUserInfo == null && (usesHttps || usesAllowedLocalHttp)) {
             "Tumia HTTPS. HTTP inaruhusiwa kwa localhost wakati wa majaribio pekee."
         }
     }
