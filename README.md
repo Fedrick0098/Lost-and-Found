@@ -52,6 +52,7 @@ For an **existing database**, take a backup first and apply only migrations that
 
 ## Production deployment checklist
 
+- Follow the tested deployment sequence in [`deployment/ETHIODEPLOY.md`](deployment/ETHIODEPLOY.md). When the provider creates the database for you, import [`database/hosted-schema.sql`](database/hosted-schema.sql) into that empty database; use `database/schema.sql` only when you have permission to create/select the database yourself.
 - For EthioDeploy-style shared hosting, set the web document root to the repository's top-level `public/` directory. It contains a hosting front controller and reuses the app shell and assets from `backend/public`; application source, configuration, tests, and database scripts remain outside the public root. The host must support PHP 8.2+ (PHP 8.0+ is sufficient for the application code), PDO MySQL, and the PHP Sodium extension.
 - Provision a MySQL database and import `database/schema.sql` only when it is empty. For an existing database, use the migration guidance above and back up first.
 - Set `DATABASE_URL` to the private MySQL connection URL, or provide `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` as environment variables. Do not commit credentials.
