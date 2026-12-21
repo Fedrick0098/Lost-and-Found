@@ -40,15 +40,19 @@ if (!is_string($passwordHash)) {
 $toSqlText = static fn (string $value): string =>
     "CONVERT(0x" . bin2hex($value) . " USING utf8mb4)";
 
+$nameSql = $toSqlText($name);
+$emailSql = $toSqlText($email);
+$passwordHashSql = $toSqlText($passwordHash);
+
 $sql = <<<SQL
 -- Run once in the target database after importing database/schema.sql.
 -- This creates an active Admin only when no Admin account exists.
 INSERT INTO users (role_id, full_name, email, password_hash, account_status)
 SELECT
     roles.id,
-    {$toSqlText($name)},
-    {$toSqlText($email)},
-    {$toSqlText($passwordHash)},
+    {$nameSql},
+    {$emailSql},
+    {$passwordHashSql},
     'active'
 FROM roles
 WHERE roles.name = 'admin'
