@@ -379,7 +379,7 @@ class MainActivity : Activity() {
                     "Server returned an invalid image."
                 }
                 val options = BitmapFactory.Options().apply {
-                    inSampleSize = calculatePreviewSampleSize(bounds.outWidth, bounds.outHeight)
+                    inSampleSize = ImagePreview.calculateSampleSize(bounds.outWidth, bounds.outHeight)
                 }
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                     ?: throw IllegalStateException("Image could not be decoded.")
