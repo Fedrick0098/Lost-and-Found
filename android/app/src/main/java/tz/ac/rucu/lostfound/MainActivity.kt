@@ -982,7 +982,7 @@ class MainActivity : Activity() {
             }
 
             val previewOptions = BitmapFactory.Options().apply {
-                inSampleSize = calculatePreviewSampleSize(
+                inSampleSize = ImagePreview.calculateSampleSize(
                     bounds.outWidth,
                     bounds.outHeight
                 )
@@ -1002,22 +1002,6 @@ class MainActivity : Activity() {
                 "The image was selected, but its preview could not be displayed."
             }
         }
-    }
-
-    private fun calculatePreviewSampleSize(width: Int, height: Int): Int {
-        if (width <= 0 || height <= 0) return 1
-
-        val targetWidth = 1200
-        val targetHeight = 900
-        var sampleSize = 1
-
-        while (width / (sampleSize * 2) >= targetWidth ||
-            height / (sampleSize * 2) >= targetHeight
-        ) {
-            sampleSize *= 2
-        }
-
-        return sampleSize
     }
 
     private fun busy(value: Boolean) {
