@@ -38,6 +38,18 @@ class ApiClient(baseUrl: String) {
     }
 
     companion object {
+        private const val CONNECTION_TIMEOUT_MS = 15_000
+        private const val READ_TIMEOUT_MS = 20_000
+        private const val UPLOAD_CONNECTION_TIMEOUT_MS = 20_000
+        private const val UPLOAD_READ_TIMEOUT_MS = 30_000
+        private const val MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
+
+        private val SUPPORTED_IMAGE_TYPES = setOf(
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        )
+
         @Suppress("unused")
         private val cookies = CookieManager().apply {
             setCookiePolicy(CookiePolicy.ACCEPT_ALL)
@@ -116,16 +128,16 @@ class ApiClient(baseUrl: String) {
 
     fun uploadReportAttachment(reportId: Int, bytes: ByteArray, mimeType: String, fileName: String): JSONObject {
         require(reportId > 0) { "Namba ya ripoti si sahihi." }
-        require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "Picha lazima iwe chini ya MB 5." }
-        require(mimeType in setOf("image/jpeg", "image/png", "image/webp")) { "Tumia JPG, PNG au WEBP." }
+        require(bytes.isNotEmpty() && bytes.size <= MAX_ATTACHMENT_BYTES) { "Picha isiwe zaidi ya MB 5." }
+        require(mimeType in SUPPORTED_IMAGE_TYPES) { "Tumia JPG, PNG au WEBP." }
         validateApiUrl()
         val token = csrfToken ?: getCsrfToken()
         val boundary = "----RUCU${java.util.UUID.randomUUID().toString().replace("-", "")}"
         val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "picha" }
         val connection = (URL("$root/api/reports/$reportId/attachments").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
-            connectTimeout = 20_000
-            readTimeout = 30_000
+            connectTimeout = UPLOAD_CONNECTION_TIMEOUT_MS
+            readTimeout = UPLOAD_READ_TIMEOUT_MS
             doOutput = true
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
@@ -163,9 +175,9 @@ class ApiClient(baseUrl: String) {
         val connection = (URL("$root/api/reports/$reportId/attachments/$attachmentId")
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 15_000
-            readTimeout = 20_000
-            setRequestProperty("Accept", "image/jpeg, image/png, image/webp")
+            connectTimeout = CONNECTION_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Accept", SUPPORTED_IMAGE_TYPES.joinToString(", "))
         }
 
         try {
@@ -181,12 +193,12 @@ class ApiClient(baseUrl: String) {
             }
 
             val contentType = connection.contentType.orEmpty().substringBefore(';').trim()
-            require(contentType in setOf("image/jpeg", "image/png", "image/webp")) {
+            require(contentType in SUPPORTED_IMAGE_TYPES) {
                 "Server haikurudisha faili la picha linalotambulika."
             }
 
             val bytes = connection.inputStream.use { it.readBytes() }
-            require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) {
+            require(bytes.isNotEmpty() && bytes.size <= MAX_ATTACHMENT_BYTES) {
                 "Ukubwa wa picha haukubaliki."
             }
             return bytes
