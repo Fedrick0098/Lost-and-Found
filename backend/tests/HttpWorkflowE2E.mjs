@@ -24,7 +24,7 @@ class ApiSession {
     const response = await fetch(new URL(path, baseUrl), {
       method,
       headers,
-      body: body === undefined ? undefined : (isFormData ? body : JSON.stringify(body)),
+      body: body === undefined ? undefined : (isFormData || options.rawBody ? body : JSON.stringify(body)),
       redirect: 'manual',
     });
     for (const cookie of response.headers.getSetCookie?.() ?? []) {
@@ -62,6 +62,19 @@ function check(name, fn) {
   checks.push(name);
   process.stdout.write(`PASS ${name}\n`);
 }
+
+const oversizedJsonSession = new ApiSession('oversized-json');
+await oversizedJsonSession.initializeCsrf();
+const oversizedJsonBody = `{"padding":"${'a'.repeat(65536)}"}`;
+const oversizedJson = await oversizedJsonSession.request(
+  'POST',
+  '/api/auth/login',
+  oversizedJsonBody,
+  { rawBody: true }
+);
+check('JSON request bodies above 64 KiB are rejected with HTTP 413', () => {
+  assert.equal(oversizedJson.status, 413, JSON.stringify(oversizedJson.payload));
+});
 
 const anonymous = new ApiSession('anonymous');
 const anonymousAdmin = await anonymous.request('GET', '/api/admin/groups');
