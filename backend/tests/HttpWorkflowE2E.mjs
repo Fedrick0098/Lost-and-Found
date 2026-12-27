@@ -528,6 +528,21 @@ await suspendedLoginSession.initializeCsrf();
 const suspendedLogin = await suspendedLoginSession.request('POST', '/api/auth/login', fixture.finder);
 check('A suspended account cannot establish a new session', () => assert.equal(suspendedLogin.status, 403));
 
+const previousLostStudentCookies = new Map(lostStudent.cookies);
+const lostStudentLogout = await lostStudent.request('POST', '/api/auth/logout');
+check('Student can securely log out and receives a successful response', () => {
+  assert.equal(lostStudentLogout.status, 200);
+  assert.equal(lostStudentLogout.payload?.success, true);
+});
+
+const loggedOutMe = await lostStudent.request('GET', '/api/auth/me');
+check('A logged-out session cannot access the authenticated profile endpoint', () => assert.equal(loggedOutMe.status, 401));
+
+const replayedSession = new ApiSession('replayed-logged-out-session');
+replayedSession.cookies = previousLostStudentCookies;
+const replayedMe = await replayedSession.request('GET', '/api/auth/me');
+check('The pre-logout session cookie cannot be replayed after logout', () => assert.equal(replayedMe.status, 401));
+
 const throttledLogin = new ApiSession('throttled-login');
 await throttledLogin.initializeCsrf();
 for (let attempt = 0; attempt < 26; attempt += 1) {
