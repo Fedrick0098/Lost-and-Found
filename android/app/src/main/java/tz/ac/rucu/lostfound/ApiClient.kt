@@ -136,6 +136,7 @@ class ApiClient(baseUrl: String) {
         val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "picha" }
         val connection = (URL("$root/api/reports/$reportId/attachments").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            instanceFollowRedirects = false
             connectTimeout = UPLOAD_CONNECTION_TIMEOUT_MS
             readTimeout = UPLOAD_READ_TIMEOUT_MS
             doOutput = true
@@ -175,6 +176,7 @@ class ApiClient(baseUrl: String) {
         val connection = (URL("$root/api/reports/$reportId/attachments/$attachmentId")
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            instanceFollowRedirects = false
             connectTimeout = CONNECTION_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             setRequestProperty("Accept", SUPPORTED_IMAGE_TYPES.joinToString(", "))
@@ -234,6 +236,7 @@ class ApiClient(baseUrl: String) {
         validateApiUrl()
         val connection = (URL(root + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
+            instanceFollowRedirects = false
             connectTimeout = CONNECTION_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             setRequestProperty("Accept", "application/json")
