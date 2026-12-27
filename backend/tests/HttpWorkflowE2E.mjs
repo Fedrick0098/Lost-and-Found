@@ -390,7 +390,7 @@ check('Completed handover marks the Student lost report as returned', () => {
 const finalFinderReports = await finder.request('GET', '/api/reports/mine');
 check('Completed handover marks the Finder report as returned', () => {
   assert.equal(finalFinderReports.status, 200);
-  const report = finalFinderReports.payload?.data?.reports?.find(item => item.report_type === 'found');
+  const report = finalFinderReports.payload?.data?.reports?.find(item => item.id === foundReport.payload?.data?.id);
   assert.equal(report?.status, 'returned');
   assert.equal(Object.hasOwn(report ?? {}, 'custody_location'), false);
   assert.equal(JSON.stringify(report ?? {}).includes('Lost-and-Found Office'), false);
