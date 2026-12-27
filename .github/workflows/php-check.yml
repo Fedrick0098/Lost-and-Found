@@ -105,6 +105,7 @@ jobs:
           test -s /tmp/lost-found-public-app.css
           grep -Fq 'http-equiv="Content-Security-Policy"' public/index.html
           grep -Fq 'Header always set Content-Security-Policy' public/.htaccess
+          grep -Fq "img-src 'self' data: blob: https://images.unsplash.com" public/.htaccess
           grep -Fq 'images.unsplash.com' public/index.html
 
       - name: Validate frontend JavaScript syntax
