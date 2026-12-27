@@ -322,6 +322,27 @@ final class ReportController
         try {
             $pdo->beginTransaction();
 
+            // Re-check the report state under a row lock to prevent an edit racing
+            // with claim submission or Admin verification.
+            $lockedReport = $pdo->prepare(
+                'SELECT user_id, status FROM reports WHERE id = :id LIMIT 1 FOR UPDATE'
+            );
+            $lockedReport->execute(['id' => $reportId]);
+            $locked = $lockedReport->fetch(PDO::FETCH_ASSOC);
+
+            if (!$locked || (int) $locked['user_id'] !== (int) $user['id']) {
+                $pdo->rollBack();
+                JsonResponse::send(['success' => false, 'message' => 'Ripoti haipatikani.'], 404);
+            }
+
+            if (!in_array($locked['status'], ['submitted', 'under_review', 'possible_match'], true)) {
+                $pdo->rollBack();
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Ripoti hii haiwezi kuhaririwa baada ya hatua ya uhakiki kuanza.',
+                ], 409);
+            }
+
             $update = $pdo->prepare(
                 'UPDATE reports
                  SET category_id = :category_id, item_name = :item_name,
