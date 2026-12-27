@@ -17,7 +17,7 @@ final class PlatformGroupController
             $statement = $pdo->prepare(
                 'SELECT g.id, g.name, g.description, g.course_id, c.code AS course_code,
                         (SELECT COUNT(*) FROM platform_group_members gm WHERE gm.group_id = g.id) AS member_count,
-                        (SELECT COUNT(*) FROM platform_group_reports gr INNER JOIN reports counted ON counted.id = gr.report_id WHERE gr.group_id = g.id AND counted.status NOT IN ('rejected', 'archived', 'returned')) AS report_count
+                        (SELECT COUNT(*) FROM platform_group_reports gr INNER JOIN reports counted ON counted.id = gr.report_id WHERE gr.group_id = g.id AND counted.status NOT IN (\'rejected\', \'archived\', \'returned\')) AS report_count
                  FROM platform_groups g
                  LEFT JOIN courses c ON c.id = g.course_id
                  INNER JOIN platform_group_members mine ON mine.group_id = g.id AND mine.user_id = :user_id
@@ -29,7 +29,7 @@ final class PlatformGroupController
             $statement = $pdo->query(
                 'SELECT g.id, g.name, g.description, g.course_id, c.code AS course_code,
                         (SELECT COUNT(*) FROM platform_group_members gm WHERE gm.group_id = g.id) AS member_count,
-                        (SELECT COUNT(*) FROM platform_group_reports gr INNER JOIN reports counted ON counted.id = gr.report_id WHERE gr.group_id = g.id AND counted.status NOT IN ('rejected', 'archived', 'returned')) AS report_count
+                        (SELECT COUNT(*) FROM platform_group_reports gr INNER JOIN reports counted ON counted.id = gr.report_id WHERE gr.group_id = g.id AND counted.status NOT IN (\'rejected\', \'archived\', \'returned\')) AS report_count
                  FROM platform_groups g
                  LEFT JOIN courses c ON c.id = g.course_id
                  WHERE g.is_active = 1
