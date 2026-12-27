@@ -111,6 +111,22 @@ check('Student can submit a lost report with a private ownership clue', () => {
   assert.equal(JSON.stringify(lostReport.payload).includes(lostPayload.ownership_clue), false);
 });
 
+const updateLostReport = await lostStudent.request('PATCH', `/api/reports/${lostReportId}`, {
+  ...lostPayload,
+  approximate_time: '10:16',
+});
+check('Student can update a report using a valid 24-hour time', () => {
+  assert.equal(updateLostReport.status, 200, JSON.stringify(updateLostReport.payload));
+});
+
+const invalidTimeUpdate = await lostStudent.request('PATCH', `/api/reports/${lostReportId}`, {
+  ...lostPayload,
+  approximate_time: '25:16',
+});
+check('Report update rejects an invalid 24-hour time', () => {
+  assert.equal(invalidTimeUpdate.status, 422, JSON.stringify(invalidTimeUpdate.payload));
+});
+
 const finder = new ApiSession('finder');
 const finderUser = await finder.login(fixture.finder);
 const foundReport = await finder.request('POST', '/api/reports', {
