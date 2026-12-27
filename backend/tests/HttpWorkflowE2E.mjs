@@ -261,8 +261,17 @@ check('Admin can inspect group membership', () => {
   assert.ok(groupMembers.payload?.data?.members?.some(item => item.id === lostUser.id));
 });
 
+const studentGroupMembers = await lostStudent.request('GET', `/api/admin/groups/${groupId}/members`);
+check('Student cannot access Admin-only group member details', () => assert.equal(studentGroupMembers.status, 403));
+
 const removedFromGroup = await admin.request('DELETE', `/api/admin/groups/${groupId}/members/${lostUser.id}`);
 check('Admin can remove a Student from an internal group', () => assert.equal(removedFromGroup.status, 200));
+
+const refreshedStudentGroups = await lostStudent.request('GET', '/api/groups');
+check('Removed Student is not silently re-enrolled during group synchronization', () => {
+  assert.equal(refreshedStudentGroups.status, 200);
+  assert.equal(refreshedStudentGroups.payload?.data?.groups?.some(item => item.id === groupId), false);
+});
 
 const deniedGroupFeed = await lostStudent.request('GET', `/api/groups/${groupId}/reports`);
 check('Student cannot read a group feed after membership is removed', () => assert.equal(deniedGroupFeed.status, 403));
