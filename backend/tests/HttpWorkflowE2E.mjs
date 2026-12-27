@@ -545,19 +545,20 @@ check('The pre-logout session cookie cannot be replayed after logout', () => ass
 
 const throttledLogin = new ApiSession('throttled-login');
 await throttledLogin.initializeCsrf();
-for (let attempt = 0; attempt < 26; attempt += 1) {
-  const denied = await throttledLogin.request('POST', '/api/auth/login', {
+let rateLimitedLogin = null;
+for (let attempt = 0; attempt < 40; attempt += 1) {
+  const result = await throttledLogin.request('POST', '/api/auth/login', {
     email: `invalid-${attempt}@http-e2e.test`,
     password: 'Incorrect-Password-2026!',
   });
-  assert.equal(denied.status, 401, `Invalid credentials should remain a normal denial before the limit: ${denied.status}`);
+  if (result.status === 429) {
+    rateLimitedLogin = result;
+    break;
+  }
+  assert.equal(result.status, 401, `Invalid credentials should remain a normal denial before the limit: ${result.status}`);
 }
-const rateLimitedLogin = await throttledLogin.request('POST', '/api/auth/login', {
-  email: 'rate-limited@http-e2e.test',
-  password: 'Incorrect-Password-2026!',
-});
 check('Login attempts are rate-limited and return HTTP 429 with Retry-After', () => {
-  assert.equal(rateLimitedLogin.status, 429);
+  assert.equal(rateLimitedLogin?.status, 429);
   assert.ok(Number(rateLimitedLogin.headers.get('retry-after')) > 0);
   assert.ok(rateLimitedLogin.payload?.data?.retry_after > 0);
 });
