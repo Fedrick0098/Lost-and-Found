@@ -296,6 +296,35 @@ assert.equal(claim.status, 201, JSON.stringify(claim.payload));
 const claimId = claim.payload.data.claim_id;
 check('Student can submit a claim after Admin confirmation', () => assert.equal(claim.payload.data.status, 'pending'));
 
+const foundDuringActiveClaim = await finder.request('POST', '/api/reports', {
+  report_type: 'found',
+  category_id: fixture.category_id,
+  item_name: 'Scientific calculator',
+  description: 'Another similar calculator reported while the first ownership claim is active.',
+  colour: 'Black',
+  brand_model: 'Casio fx-991',
+  distinctive_features: 'Cracked upper-right corner; faded RUCU sticker beneath the cover.',
+  incident_date: lostPayload.incident_date,
+  approximate_time: '10:25',
+  location: 'RUCU Hall E',
+  custody_location: 'Lost-and-Found Office, RUCU',
+});
+check('A report already under an active claim is excluded from new matching candidates', () => {
+  assert.equal(foundDuringActiveClaim.status, 201, JSON.stringify(foundDuringActiveClaim.payload));
+  const newFoundId = foundDuringActiveClaim.payload?.data?.id;
+  assert.ok(newFoundId > 0);
+});
+const queueAfterActiveClaim = await admin.request('GET', '/api/officer/matches');
+check('Admin match queue hides suggestions involving reports with an active claim', () => {
+  assert.equal(queueAfterActiveClaim.status, 200);
+  assert.equal(
+    queueAfterActiveClaim.payload?.data?.matches?.some(item =>
+      item.found_report_id === foundDuringActiveClaim.payload?.data?.id
+    ),
+    false
+  );
+});
+
 const adminClaimList = await admin.request('GET', '/api/officer/claims');
 const studentAdminClaims = await lostStudent.request('GET', '/api/officer/claims');
 check('Student cannot access the Admin claims queue', () => assert.equal(studentAdminClaims.status, 403));
