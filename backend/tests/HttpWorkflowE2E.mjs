@@ -255,8 +255,6 @@ check('Group member can read the public-safe group feed', () => {
   assert.equal(JSON.stringify(allowedGroupFeed.payload).includes(lostPayload.ownership_clue), false);
 });
 
-const groupRemoved = await admin.request('DELETE', `/api/admin/groups/${groupId}`);
-check('Admin can delete the temporary group without deleting central reports', () => assert.equal(groupRemoved.status, 200));
 
 const studentMatchingSettings = await lostStudent.request('GET', '/api/admin/settings/matching');
 check('Student cannot read Admin-only Matching Engine settings', () => assert.equal(studentMatchingSettings.status, 403));
@@ -433,6 +431,17 @@ check('Completed handover marks the Finder report as returned', () => {
   assert.equal(Object.hasOwn(report ?? {}, 'custody_location'), false);
   assert.equal(JSON.stringify(report ?? {}).includes('Lost-and-Found Office'), false);
 });
+
+const resolvedGroupFeed = await lostStudent.request('GET', `/api/groups/${groupId}/reports`);
+check('Resolved returned reports are hidden from Student group feeds', () => {
+  assert.equal(resolvedGroupFeed.status, 200, JSON.stringify(resolvedGroupFeed.payload));
+  const visibleIds = (resolvedGroupFeed.payload?.data?.reports ?? []).map(item => item.id);
+  assert.equal(visibleIds.includes(lostReportId), false);
+  assert.equal(visibleIds.includes(foundReport.payload?.data?.id), false);
+});
+
+const groupRemoved = await admin.request('DELETE', `/api/admin/groups/${groupId}`);
+check('Admin can delete the temporary group without deleting central reports', () => assert.equal(groupRemoved.status, 200));
 
 const lostNotifications = await lostStudent.request('GET', '/api/notifications');
 const finderNotifications = await finder.request('GET', '/api/notifications');
