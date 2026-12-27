@@ -16,13 +16,14 @@ class ApiSession {
 
   async request(method, path, body = undefined, options = {}) {
     const headers = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+    if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
     if (this.cookies.size) headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
     if (options.csrf !== false && this.csrf && method !== 'GET') headers['X-CSRF-Token'] = this.csrf;
     const response = await fetch(new URL(path, baseUrl), {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : (isFormData ? body : JSON.stringify(body)),
       redirect: 'manual',
     });
     for (const cookie of response.headers.getSetCookie?.() ?? []) {
@@ -295,6 +296,17 @@ const claim = await lostStudent.request('POST', '/api/claims', { match_id: match
 assert.equal(claim.status, 201, JSON.stringify(claim.payload));
 const claimId = claim.payload.data.claim_id;
 check('Student can submit a claim after Admin confirmation', () => assert.equal(claim.payload.data.status, 'pending'));
+
+const blockedAttachment = new FormData();
+blockedAttachment.set('image', new Blob(['not-an-image'], { type: 'text/plain' }), 'late-evidence.txt');
+const attachmentDuringClaim = await finder.request(
+  'POST',
+  `/api/reports/${foundReport.payload.data.id}/attachments`,
+  blockedAttachment
+);
+check('Finder cannot change report evidence after a claim has entered verification', () => {
+  assert.equal(attachmentDuringClaim.status, 409, JSON.stringify(attachmentDuringClaim.payload));
+});
 
 const foundDuringActiveClaim = await finder.request('POST', '/api/reports', {
   report_type: 'found',
