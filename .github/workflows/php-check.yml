@@ -103,6 +103,9 @@ jobs:
           }
           curl --silent --show-error --fail http://127.0.0.1:8081/assets/css/app.css > /tmp/lost-found-public-app.css
           test -s /tmp/lost-found-public-app.css
+          grep -Fq 'http-equiv="Content-Security-Policy"' public/index.html
+          grep -Fq 'Header always set Content-Security-Policy' public/.htaccess
+          grep -Fq 'images.unsplash.com' public/index.html
 
       - name: Validate frontend JavaScript syntax
         run: node --check backend/public/assets/js/app.js
