@@ -47,7 +47,7 @@ final class MatchingService
                AND category_id = :category_id
                AND incident_date BETWEEN :date_from AND :date_to
                AND status NOT IN (
-                   'rejected', 'archived', 'approved_for_handover', 'returned'
+                   'claim_pending', 'rejected', 'archived', 'approved_for_handover', 'returned'
                )
              ORDER BY incident_date DESC
              LIMIT " . $settings['candidate_limit']
