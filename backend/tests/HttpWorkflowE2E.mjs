@@ -555,7 +555,7 @@ for (let attempt = 0; attempt < 40; attempt += 1) {
     rateLimitedLogin = result;
     break;
   }
-  assert.equal(result.status, 401, `Invalid credentials should remain a normal denial before the limit: ${result.status}`);
+  assert.equal(result.status, 401, `Invalid credentials should remain a normal denial unless the shared IP limit has already been reached: ${result.status}`);
 }
 check('Login attempts are rate-limited and return HTTP 429 with Retry-After', () => {
   assert.equal(rateLimitedLogin?.status, 429);
