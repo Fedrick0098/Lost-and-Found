@@ -84,8 +84,24 @@ const pendingLogin = await registration.request('POST', '/api/auth/login', {
 check('pending Student cannot sign in before Admin approval', () => assert.equal(pendingLogin.status, 403));
 
 const lostStudent = new ApiSession('lost-student');
-const lostUser = await lostStudent.login(fixture.lost);
+await lostStudent.initializeCsrf();
+const preLoginCookies = new Map(lostStudent.cookies);
+const preLoginCsrf = lostStudent.csrf;
+const lostLogin = await lostStudent.request('POST', '/api/auth/login', fixture.lost);
+assert.equal(lostLogin.status, 200, 'Student login should succeed');
+const lostUser = lostLogin.payload?.data?.user;
+lostStudent.csrf = lostLogin.payload?.data?.csrf_token ?? '';
 check('Student login returns the Student role', () => assert.equal(lostUser.role, 'student'));
+check('Successful login rotates the session cookie', () => {
+  assert.notDeepEqual([...lostStudent.cookies], [...preLoginCookies]);
+});
+const preLoginReplay = new ApiSession('pre-login-session-replay');
+preLoginReplay.cookies = preLoginCookies;
+preLoginReplay.csrf = preLoginCsrf;
+const preLoginMutation = await preLoginReplay.request('POST', '/api/auth/logout');
+check('Pre-login session cannot perform authenticated mutations after session rotation', () => {
+  assert.equal(preLoginMutation.status, 419);
+});
 
 const studentAdminRoute = await lostStudent.request('GET', '/api/admin/groups');
 check('Student is forbidden from Admin-only endpoints', () => assert.equal(studentAdminRoute.status, 403));
