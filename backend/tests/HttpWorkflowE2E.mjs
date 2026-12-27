@@ -12,6 +12,7 @@ class ApiSession {
     this.label = label;
     this.cookies = new Map();
     this.csrf = '';
+    this.setCookieHeaders = [];
   }
 
   async request(method, path, body = undefined, options = {}) {
@@ -27,6 +28,7 @@ class ApiSession {
       redirect: 'manual',
     });
     for (const cookie of response.headers.getSetCookie?.() ?? []) {
+      this.setCookieHeaders.push(cookie);
       const first = cookie.split(';', 1)[0];
       const separator = first.indexOf('=');
       if (separator > 0) this.cookies.set(first.slice(0, separator), first.slice(separator + 1));
@@ -85,6 +87,12 @@ check('pending Student cannot sign in before Admin approval', () => assert.equal
 
 const lostStudent = new ApiSession('lost-student');
 await lostStudent.initializeCsrf();
+check('Session cookie uses HttpOnly, SameSite=Lax and root path attributes', () => {
+  const cookie = lostStudent.setCookieHeaders.at(-1)?.toLowerCase() ?? '';
+  assert.match(cookie, /; httponly(?:;|$)/);
+  assert.match(cookie, /; samesite=lax(?:;|$)/);
+  assert.match(cookie, /; path=\/(?:;|$)/);
+});
 const preLoginCookies = new Map(lostStudent.cookies);
 const preLoginCsrf = lostStudent.csrf;
 const lostLogin = await lostStudent.request('POST', '/api/auth/login', fixture.lost);
