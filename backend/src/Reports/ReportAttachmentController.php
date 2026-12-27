@@ -47,11 +47,22 @@ final class ReportAttachmentController
             JsonResponse::send(['success' => false, 'message' => 'Chagua picha halali isiyozidi MB 5.'], 422);
         }
         $tmp = $file['tmp_name'] ?? '';
-        $size = (int) ($file['size'] ?? 0);
-        if (!is_string($tmp) || !is_uploaded_file($tmp) || $size < 1 || $size > self::MAX_SIZE) {
+        $reportedSize = $file['size'] ?? null;
+        if (!is_string($tmp) || !is_uploaded_file($tmp)
+            || !is_int($reportedSize) || $reportedSize < 1 || $reportedSize > self::MAX_SIZE) {
             $pdo->rollBack();
             JsonResponse::send(['success' => false, 'message' => 'Picha lazima iwe halali na isizidi MB 5.'], 422);
         }
+
+        // Do not trust upload metadata alone: verify the temporary file's actual size.
+        clearstatcache(true, $tmp);
+        $actualSize = @filesize($tmp);
+        if (!is_int($actualSize) || $actualSize < 1
+            || $actualSize > self::MAX_SIZE || $actualSize !== $reportedSize) {
+            $pdo->rollBack();
+            JsonResponse::send(['success' => false, 'message' => 'Ukubwa halisi wa picha si sahihi au umezidi MB 5.'], 422);
+        }
+        $size = $actualSize;
 
         $image = @getimagesize($tmp);
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
@@ -67,10 +78,22 @@ final class ReportAttachmentController
             JsonResponse::send(['success' => false, 'message' => 'Tumia JPG, PNG au WEBP yenye vipimo vinavyokubalika.'], 422);
         }
 
-        $imageContents = file_get_contents($tmp);
-        if (!is_string($imageContents) || strlen($imageContents) !== $size) {
+        // Read with a hard byte limit so a changed or unexpected temp file cannot
+        // cause an unbounded allocation before the database insert.
+        $stream = @fopen($tmp, 'rb');
+        if ($stream === false) {
             $pdo->rollBack();
             JsonResponse::send(['success' => false, 'message' => 'Imeshindikana kusoma picha.'], 500);
+        }
+        try {
+            $imageContents = stream_get_contents($stream, self::MAX_SIZE + 1);
+        } finally {
+            fclose($stream);
+        }
+        if (!is_string($imageContents) || strlen($imageContents) !== $size
+            || strlen($imageContents) > self::MAX_SIZE) {
+            $pdo->rollBack();
+            JsonResponse::send(['success' => false, 'message' => 'Ukubwa wa picha umebadilika wakati wa kuisoma.'], 422);
         }
 
         try {
