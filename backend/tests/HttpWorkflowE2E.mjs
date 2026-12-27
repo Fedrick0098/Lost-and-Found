@@ -174,6 +174,28 @@ check('Matching Engine creates cross-report suggestions visible to the owner', (
   assert.equal(JSON.stringify(match).includes('Lost-and-Found Office'), false);
 });
 
+const evidenceImage = new FormData();
+evidenceImage.set(
+  'image',
+  new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=', 'base64')], { type: 'image/png' }),
+  'evidence.png'
+);
+const parallelEvidence = await finder.request(
+  'POST',
+  `/api/reports/${secondFoundReport.payload.data.id}/attachments`,
+  evidenceImage
+);
+check('Finder can attach evidence to a report with an active match', () => {
+  assert.equal(parallelEvidence.status, 201, JSON.stringify(parallelEvidence.payload));
+});
+const matchedEvidenceBeforeHandover = await lostStudent.request(
+  'GET',
+  `/api/reports/${secondFoundReport.payload.data.id}/attachments/${parallelEvidence.payload?.data?.id}`
+);
+check('Lost-report owner can view evidence while the match is active', () => {
+  assert.equal(matchedEvidenceBeforeHandover.status, 200);
+});
+
 const finderCannotClaimAnotherStudentsLostReport = await finder.request('POST', '/api/claims', {
   match_id: match.id,
   message: 'I am not the owner of this lost-item report.',
@@ -430,6 +452,14 @@ check('Completed handover marks the Finder report as returned', () => {
   assert.equal(report?.status, 'returned');
   assert.equal(Object.hasOwn(report ?? {}, 'custody_location'), false);
   assert.equal(JSON.stringify(report ?? {}).includes('Lost-and-Found Office'), false);
+});
+
+const matchedEvidenceAfterHandover = await lostStudent.request(
+  'GET',
+  `/api/reports/${secondFoundReport.payload.data.id}/attachments/${parallelEvidence.payload?.data?.id}`
+);
+check('Matched Student loses evidence access after the related lost report is returned', () => {
+  assert.equal(matchedEvidenceAfterHandover.status, 404);
 });
 
 const resolvedGroupFeed = await lostStudent.request('GET', `/api/groups/${groupId}/reports`);
