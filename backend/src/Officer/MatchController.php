@@ -24,8 +24,13 @@ final class MatchController
         $offset = ($page - 1) * $pageSize;
 
         $countStatement = $pdo->query(
-            "SELECT COUNT(*) FROM matches
-             WHERE review_status IN ('suggested', 'officer_review')"
+            "SELECT COUNT(*)
+             FROM matches m
+             INNER JOIN reports lost ON lost.id = m.lost_report_id
+             INNER JOIN reports found ON found.id = m.found_report_id
+             WHERE m.review_status IN ('suggested', 'officer_review')
+               AND lost.status NOT IN ('claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived')
+               AND found.status NOT IN ('claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived')"
         );
         $total = (int) $countStatement->fetchColumn();
 
@@ -53,6 +58,8 @@ final class MatchController
              INNER JOIN reports found ON found.id = m.found_report_id
              INNER JOIN item_categories category ON category.id = lost.category_id
              WHERE m.review_status IN ('suggested', 'officer_review')
+               AND lost.status NOT IN ('claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived')
+               AND found.status NOT IN ('claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived')
              ORDER BY m.score DESC, m.created_at DESC
              LIMIT :limit OFFSET :offset"
         );
