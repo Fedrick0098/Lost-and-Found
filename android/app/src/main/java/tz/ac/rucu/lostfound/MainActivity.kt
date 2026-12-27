@@ -163,7 +163,16 @@ class MainActivity : Activity() {
         val name = account.optString("full_name", "RUCU Member")
         val role = account.optString("role", "student")
         root.addView(label(if (swahili) "Habari, $name" else "Hello, $name", 23, true))
-        root.addView(label(if (role == "admin") "ADMIN" else "STUDENT", 12, true))
+        root.addView(label(
+            when {
+                swahili && role == "admin" -> "MSIMAMIZI"
+                swahili -> "MWANAFUNZI"
+                role == "admin" -> "ADMIN"
+                else -> "STUDENT"
+            },
+            12,
+            true
+        ))
         status = label("", 13); root.addView(status)
         root.addView(button(if (swahili) "Ripoti zangu" else "My reports") { loadReports(role) })
         if (role == "student") {
@@ -809,7 +818,7 @@ class MainActivity : Activity() {
 
             val itemName = field(if (swahili) "Jina la kitu" else "Item name")
             val description = multilineField(if (swahili) "Maelezo ya kitu" else "Item description")
-            val incidentDate = field("Tarehe (YYYY-MM-DD)")
+            val incidentDate = field(if (swahili) "Tarehe (YYYY-MM-DD)" else "Date (YYYY-MM-DD)")
             val location = field(if (swahili) "Mahali kilipopotea/kupatikana" else "Incident location")
             val colour = field(if (swahili) "Rangi (hiari)" else "Colour (optional)")
             val brand = field(if (swahili) "Brand/model (hiari)" else "Brand/model (optional)")
