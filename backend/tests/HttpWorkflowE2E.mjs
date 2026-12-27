@@ -513,6 +513,21 @@ check('Student cannot mark another Student notification as read', () => assert.e
 const ownNotificationRead = await finder.request('PATCH', `/api/notifications/${finderClaimNotification.id}/read`);
 check('Student can mark their own notification as read', () => assert.equal(ownNotificationRead.status, 200));
 
+const suspendFinder = await admin.request('PATCH', `/api/admin/users/${finderUser.id}/status`, {
+  account_status: 'suspended',
+});
+check('Admin can suspend another active Student account', () => assert.equal(suspendFinder.status, 200));
+
+const suspendedSession = await finder.request('GET', '/api/auth/me');
+check('An existing session is rejected immediately after its account is suspended', () => {
+  assert.equal(suspendedSession.status, 401);
+});
+
+const suspendedLogin = await new ApiSession('suspended-login').login(fixture.finder).catch(error => {
+  throw error;
+});
+check('A suspended account cannot establish a new session', () => assert.equal(suspendedLogin, null));
+
 const throttledLogin = new ApiSession('throttled-login');
 await throttledLogin.initializeCsrf();
 for (let attempt = 0; attempt < 26; attempt += 1) {
