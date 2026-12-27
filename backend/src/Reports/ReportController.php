@@ -287,7 +287,7 @@ final class ReportController
         }
 
         if ($approximateTime !== null
-            && !preg_match('/^(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$/', $approximateTime)) {
+            && !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $approximateTime)) {
             self::validationError('Muda lazima uwe kwenye muundo wa HH:MM au HH:MM:SS.');
         }
 
