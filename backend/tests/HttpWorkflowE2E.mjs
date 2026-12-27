@@ -146,11 +146,29 @@ const foundReport = await finder.request('POST', '/api/reports', {
 assert.equal(foundReport.status, 201, `Found report failed: ${JSON.stringify(foundReport.payload)}`);
 check('Finder can submit a found report', () => assert.equal(foundReport.payload.data.report_type, 'found'));
 
+const secondFoundReport = await finder.request('POST', '/api/reports', {
+  report_type: 'found',
+  category_id: fixture.category_id,
+  item_name: 'Scientific calculator',
+  description: 'Black scientific calculator with a cracked upper-right corner and RUCU sticker.',
+  colour: 'Black',
+  brand_model: 'Casio fx-991',
+  distinctive_features: 'Cracked upper-right corner; faded RUCU sticker beneath the cover.',
+  incident_date: lostPayload.incident_date,
+  approximate_time: '10:22',
+  location: 'RUCU Library',
+  custody_location: 'Lost-and-Found Office, RUCU',
+});
+assert.equal(secondFoundReport.status, 201, `Second found report failed: ${JSON.stringify(secondFoundReport.payload)}`);
+
 const studentMatches = await lostStudent.request('GET', '/api/matches/mine');
 assert.equal(studentMatches.status, 200, JSON.stringify(studentMatches.payload));
-const match = studentMatches.payload?.data?.matches?.[0];
-check('Matching Engine creates a cross-report suggestion visible to the owner', () => {
+const matches = studentMatches.payload?.data?.matches ?? [];
+const match = matches.find(item => item.found_report_id === foundReport.payload.data.id);
+const parallelMatch = matches.find(item => item.found_report_id === secondFoundReport.payload.data.id);
+check('Matching Engine creates cross-report suggestions visible to the owner', () => {
   assert.ok(match?.id > 0, JSON.stringify(studentMatches.payload));
+  assert.ok(parallelMatch?.id > 0, JSON.stringify(studentMatches.payload));
   assert.equal(match.review_status, 'suggested');
   assert.equal(Object.hasOwn(match, 'custody_location'), false);
   assert.equal(JSON.stringify(match).includes('Lost-and-Found Office'), false);
@@ -286,6 +304,9 @@ check('Admin can inspect the central match queue', () => assert.ok(adminMatches.
 const startReview = await admin.request('PATCH', `/api/officer/matches/${match.id}/review`, {});
 check('Admin can start match review', () => assert.equal(startReview.status, 200));
 
+const parallelStartReview = await admin.request('PATCH', `/api/officer/matches/${parallelMatch.id}/review`, {});
+check('Admin can begin reviewing a second match for the same lost report', () => assert.equal(parallelStartReview.status, 200));
+
 const confirmMatch = await admin.request('PATCH', `/api/officer/matches/${match.id}/decision`, { decision: 'confirmed' });
 check('Admin can confirm the suggested match', () => {
   assert.equal(confirmMatch.status, 200);
@@ -296,6 +317,15 @@ const claim = await lostStudent.request('POST', '/api/claims', { match_id: match
 assert.equal(claim.status, 201, JSON.stringify(claim.payload));
 const claimId = claim.payload.data.claim_id;
 check('Student can submit a claim after Admin confirmation', () => assert.equal(claim.payload.data.status, 'pending'));
+
+const staleParallelDecision = await admin.request(
+  'PATCH',
+  `/api/officer/matches/${parallelMatch.id}/decision`,
+  { decision: 'confirmed' }
+);
+check('Admin cannot decide another match after a shared report enters claim verification', () => {
+  assert.equal(staleParallelDecision.status, 409, JSON.stringify(staleParallelDecision.payload));
+});
 
 const editDuringClaim = await lostStudent.request('PATCH', `/api/reports/${lostReportId}`, {
   ...lostPayload,
