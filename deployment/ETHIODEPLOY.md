@@ -9,7 +9,8 @@ Use the EthioDeploy Free PHP plan as the first deployment target:
 - PHP 8.2 or newer, PDO MySQL and Sodium are required.
 - Add the MySQL service from the hosting dashboard.
 - Select this repository and the `feat/project-foundation` branch.
-- EthioDeploy automatically serves the repository's top-level `public/` directory when it finds `public/index.php`; this project is already structured for that.
+- **Root Directory must be the repository root (`.` or blank/default). Do not set it to `.git` or `public`.** The application front controller at `public/index.php` loads PHP code from the sibling `backend/` directory, so setting the project root to `public` would break those paths.
+- EthioDeploy automatically uses the repository's top-level `public/` as the web document root when it finds `public/index.php`. This is separate from the project's Root Directory setting: keep the project Root Directory at `.` and let PHP detection choose `public/` as the served document root.
 - The free plan includes a 512 MB MySQL database and 256 MB application memory. The app and database sleep after 30 minutes without traffic, so the first request after sleep may take longer.
 - The free plan does not provide SSH or a server-side file manager. The first Admin is therefore created with the SQL editor workflow below, not by exposing the CLI bootstrap script.
 - The host uses nginx and ignores `.htaccess`; URL routing is handled by `public/index.php`.
@@ -21,7 +22,7 @@ Do not use a static GitHub Pages or Vercel frontend preview as the API URL. Thos
 1. Sign in to EthioDeploy using the GitHub account that owns or can access this repository.
 2. Create a PHP site from `Fedrick0098/Lost-and-Found`.
 3. Choose branch `feat/project-foundation` for the test deployment. Do not deploy `main`.
-4. Set the document root to `public`.
+4. Keep Root Directory at the repository root (`.` or blank/default). Do not enter `.git` or `public` there. EthioDeploy detects `public/index.php` and automatically serves `public/` as the web document root.
 5. Add the MySQL database addon and wait until the database reports ready.
 6. The MySQL addon supplies a private `DATABASE_URL` environment variable to the PHP app. The backend already reads this value; you do not need to copy database credentials into source files.
 
