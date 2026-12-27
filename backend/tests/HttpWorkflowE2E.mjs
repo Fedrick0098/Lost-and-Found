@@ -214,6 +214,19 @@ const admin = new ApiSession('admin');
 const adminUser = await admin.login(fixture.admin);
 check('Admin login returns the Admin role', () => assert.equal(adminUser.role, 'admin'));
 
+const studentPendingUsers = await lostStudent.request('GET', '/api/admin/users/pending');
+check('Student cannot inspect pending account details', () => assert.equal(studentPendingUsers.status, 403));
+
+const selfSuspendAttempt = await admin.request('PATCH', `/api/admin/users/${adminUser.id}/status`, {
+  account_status: 'suspended',
+});
+check('Admin cannot suspend their own account through the user-management API', () => assert.equal(selfSuspendAttempt.status, 422));
+
+const selfRoleChangeAttempt = await admin.request('PATCH', `/api/admin/users/${adminUser.id}/role`, {
+  role: 'student',
+});
+check('Admin cannot change their own role through the user-management API', () => assert.equal(selfRoleChangeAttempt.status, 422));
+
 const courseCode = `E2E${Date.now()}`;
 const courseCreation = await admin.request('POST', '/api/courses', {
   code: courseCode,
