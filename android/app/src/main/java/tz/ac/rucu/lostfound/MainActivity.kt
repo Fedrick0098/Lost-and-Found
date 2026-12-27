@@ -45,6 +45,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyWindowTheme()
+        language = prefs.getString("language", "kisw")
+            ?.takeIf { it == "en" || it == "kisw" } ?: "kisw"
         showLogin()
     }
 
@@ -148,6 +150,7 @@ class MainActivity : Activity() {
         })
         root.addView(button(if (swahili) "English" else "Kiswahili") {
             language = if (swahili) "en" else "kisw"
+            prefs.edit().putString("language", language).apply()
             showLogin()
         })
         setContentView(wrap(root))
@@ -178,6 +181,11 @@ class MainActivity : Activity() {
         if (role == "student") {
             root.addView(button(if (swahili) "Madai yangu" else "My claims") { loadClaims() })
         }
+        root.addView(button(if (swahili) "English" else "Kiswahili") {
+            language = if (swahili) "en" else "kisw"
+            prefs.edit().putString("language", language).apply()
+            showDashboard()
+        })
         root.addView(button(if (swahili) "Toka" else "Sign out") {
             busy(true)
             runApi({ api?.logout(); JSONObject() }) {
