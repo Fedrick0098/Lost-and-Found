@@ -523,10 +523,10 @@ check('An existing session is rejected immediately after its account is suspende
   assert.equal(suspendedSession.status, 401);
 });
 
-const suspendedLogin = await new ApiSession('suspended-login').login(fixture.finder).catch(error => {
-  throw error;
-});
-check('A suspended account cannot establish a new session', () => assert.equal(suspendedLogin, null));
+const suspendedLoginSession = new ApiSession('suspended-login');
+await suspendedLoginSession.initializeCsrf();
+const suspendedLogin = await suspendedLoginSession.request('POST', '/api/auth/login', fixture.finder);
+check('A suspended account cannot establish a new session', () => assert.equal(suspendedLogin.status, 403));
 
 const throttledLogin = new ApiSession('throttled-login');
 await throttledLogin.initializeCsrf();
