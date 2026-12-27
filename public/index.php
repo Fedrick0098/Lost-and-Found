@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 
+header('Content-Security-Policy: default-src \'self\'; base-uri \'self\'; object-src \'none\'; frame-ancestors \'none\'; form-action \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data: blob: https://images.unsplash.com; font-src \'self\' data:; connect-src \'self\'; manifest-src \'self\'; worker-src \'self\'');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('X-Permitted-Cross-Domain-Policies: none');
+
 /*
  * Shared-hosting front controller.
  *
