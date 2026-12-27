@@ -268,7 +268,8 @@ final class PlatformGroupController
                     r.approximate_time, r.location, r.status, r.created_at
              FROM platform_group_reports gr
              INNER JOIN reports r ON r.id = gr.report_id
-             WHERE gr.group_id = :group_id AND r.status <> 'archived'
+             WHERE gr.group_id = :group_id
+               AND r.status NOT IN ('rejected', 'archived', 'returned')
              ORDER BY gr.created_at DESC, r.id DESC
              LIMIT 100"
         );
