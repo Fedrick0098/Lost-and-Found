@@ -297,6 +297,14 @@ assert.equal(claim.status, 201, JSON.stringify(claim.payload));
 const claimId = claim.payload.data.claim_id;
 check('Student can submit a claim after Admin confirmation', () => assert.equal(claim.payload.data.status, 'pending'));
 
+const editDuringClaim = await lostStudent.request('PATCH', `/api/reports/${lostReportId}`, {
+  ...lostPayload,
+  item_name: 'Changed after claim submission',
+});
+check('Report owner cannot edit item details after a claim enters verification', () => {
+  assert.equal(editDuringClaim.status, 409, JSON.stringify(editDuringClaim.payload));
+});
+
 const blockedAttachment = new FormData();
 blockedAttachment.set('image', new Blob(['not-an-image'], { type: 'text/plain' }), 'late-evidence.txt');
 const attachmentDuringClaim = await finder.request(
