@@ -29,7 +29,7 @@ final class ReportAttachmentController
             JsonResponse::send(['success' => false, 'message' => 'Ripoti haipo au huna ruhusa ya kuibadilisha.'], 404);
         }
 
-        if (in_array($report['status'], ['returned', 'rejected', 'archived'], true)) {
+        if (in_array($report['status'], ['claim_pending', 'approved_for_handover', 'returned', 'rejected', 'archived'], true)) {
             $pdo->rollBack();
             JsonResponse::send(['success' => false, 'message' => 'Ripoti iliyofungwa haiwezi kupokea picha mpya.'], 409);
         }
