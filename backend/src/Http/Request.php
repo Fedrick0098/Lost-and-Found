@@ -12,10 +12,27 @@ final class Request
      */
     public static function json(): array
     {
-        $rawBody = file_get_contents('php://input');
+        // Read at most one byte beyond the limit so oversized JSON bodies
+        // are rejected without loading an unbounded request into memory.
+        $stream = fopen('php://input', 'rb');
+        if ($stream === false) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Unable to read request body.',
+            ], 400);
+        }
 
-        if ($rawBody === false || trim($rawBody) === '') {
-            return [];
+        try {
+            $rawBody = stream_get_contents($stream, 65537);
+        } finally {
+            fclose($stream);
+        }
+
+        if ($rawBody === false) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Unable to read request body.',
+            ], 400);
         }
 
         if (strlen($rawBody) > 65536) {
