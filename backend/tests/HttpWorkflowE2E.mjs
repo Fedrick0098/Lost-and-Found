@@ -113,6 +113,17 @@ assert.equal(lostLogin.status, 200, 'Student login should succeed');
 const lostUser = lostLogin.payload?.data?.user;
 lostStudent.csrf = lostLogin.payload?.data?.csrf_token ?? '';
 check('Student login returns the Student role', () => assert.equal(lostUser.role, 'student'));
+
+const oversizedPasswordSession = new ApiSession('oversized-password');
+await oversizedPasswordSession.initializeCsrf();
+const oversizedPasswordLogin = await oversizedPasswordSession.request('POST', '/api/auth/login', {
+  email: fixture.lost.email,
+  password: 'x'.repeat(73),
+});
+check('Login rejects passwords longer than the 72-byte registration limit', () => {
+  assert.equal(oversizedPasswordLogin.status, 401, JSON.stringify(oversizedPasswordLogin.payload));
+});
+
 check('Successful login rotates the session cookie', () => {
   assert.notDeepEqual([...lostStudent.cookies], [...preLoginCookies]);
 });
