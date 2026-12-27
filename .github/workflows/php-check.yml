@@ -89,9 +89,16 @@ jobs:
             sleep 1
           done
           curl --silent --show-error --fail http://127.0.0.1:8081/api/health
-          HOME_HTML="$(curl --silent --show-error --fail http://127.0.0.1:8081/)"
-          printf '%s' "$HOME_HTML" | grep -Fq "RUCU Lost & Found" || {
-            printf 'Landing page response did not contain the expected title:\n%s\n' "$HOME_HTML"
+          HOME_STATUS="$(curl --silent --show-error --output /tmp/lost-found-home.html --write-out '%{http_code}' http://127.0.0.1:8081/)"
+          if [ "$HOME_STATUS" != "200" ]; then
+            printf 'Landing page returned HTTP %s; response body:\n' "$HOME_STATUS"
+            cat /tmp/lost-found-home.html
+            cat /tmp/lost-found-public-server.log
+            exit 1
+          fi
+          grep -Fq '<title>RUCU Lost & Found</title>' /tmp/lost-found-home.html || {
+            printf 'Landing page response did not contain the expected title:\n'
+            cat /tmp/lost-found-home.html
             cat /tmp/lost-found-public-server.log
             exit 1
           }
