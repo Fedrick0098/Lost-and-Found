@@ -113,6 +113,12 @@ check('Pre-login session cannot perform authenticated mutations after session ro
 
 const studentAdminRoute = await lostStudent.request('GET', '/api/admin/groups');
 check('Student is forbidden from Admin-only endpoints', () => assert.equal(studentAdminRoute.status, 403));
+check('API responses include defensive browser security headers', () => {
+  assert.equal(studentAdminRoute.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(studentAdminRoute.headers.get('x-frame-options'), 'DENY');
+  assert.equal(studentAdminRoute.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.equal(studentAdminRoute.headers.get('x-permitted-cross-domain-policies'), 'none');
+});
 
 const lostPayload = {
   report_type: 'lost',
