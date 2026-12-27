@@ -156,7 +156,11 @@ final class AuthController
 
         $email = strtolower(trim($emailInput));
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
+        // Registration limits passwords to 72 bytes because the default
+        // bcrypt hash truncates longer input. Enforce the same limit at login
+        // so an appended suffix cannot be silently ignored by password_verify.
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)
+            || $password === '' || strlen($password) > 72) {
             JsonResponse::send([
                 'success' => false,
                 'message' => 'Barua pepe au nenosiri si sahihi.',
