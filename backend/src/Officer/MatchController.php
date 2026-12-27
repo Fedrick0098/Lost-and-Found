@@ -108,7 +108,9 @@ final class MatchController
             $lookup = $pdo->prepare(
                 "SELECT m.review_status, m.lost_report_id, m.found_report_id,
                         lost.user_id AS lost_owner_id, lost.reference_code AS lost_reference_code,
-                        found.reference_code AS found_reference_code
+                        lost.status AS lost_status,
+                        found.reference_code AS found_reference_code,
+                        found.status AS found_status
                  FROM matches m
                  INNER JOIN reports lost ON lost.id = m.lost_report_id
                  INNER JOIN reports found ON found.id = m.found_report_id
@@ -128,6 +130,22 @@ final class MatchController
                 JsonResponse::send([
                     'success' => false,
                     'message' => 'Match lazima ianze kukaguliwa kabla ya uamuzi.',
+                ], 409);
+            }
+
+            $blockedReportStatuses = [
+                'claim_pending',
+                'approved_for_handover',
+                'returned',
+                'rejected',
+                'archived',
+            ];
+            if (in_array($match['lost_status'], $blockedReportStatuses, true)
+                || in_array($match['found_status'], $blockedReportStatuses, true)) {
+                $pdo->rollBack();
+                JsonResponse::send([
+                    'success' => false,
+                    'message' => 'Ripoti mojawapo tayari iko kwenye hatua inayozuia uamuzi wa match.',
                 ], 409);
             }
 
@@ -204,9 +222,11 @@ final class MatchController
     public static function markForReview(PDO $pdo, int $matchId): void
     {
         $lookup = $pdo->prepare(
-            "SELECT m.review_status, m.found_report_id, lost.user_id, lost.reference_code
+            "SELECT m.review_status, m.found_report_id, lost.user_id, lost.reference_code,
+                    lost.status AS lost_status, found.status AS found_status
              FROM matches m
              INNER JOIN reports lost ON lost.id = m.lost_report_id
+             INNER JOIN reports found ON found.id = m.found_report_id
              WHERE m.id = :match_id
              LIMIT 1"
         );
@@ -218,6 +238,21 @@ final class MatchController
                 'success' => false,
                 'message' => 'Match haijapatikana.',
             ], 404);
+        }
+
+        $blockedReportStatuses = [
+            'claim_pending',
+            'approved_for_handover',
+            'returned',
+            'rejected',
+            'archived',
+        ];
+        if (in_array($match['lost_status'], $blockedReportStatuses, true)
+            || in_array($match['found_status'], $blockedReportStatuses, true)) {
+            JsonResponse::send([
+                'success' => false,
+                'message' => 'Ripoti mojawapo tayari iko kwenye hatua inayozuia ukaguzi wa match.',
+            ], 409);
         }
 
         if ($match['review_status'] === 'suggested') {
