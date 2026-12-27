@@ -112,6 +112,8 @@ final class ReportAttachmentController
                         INNER JOIN reports lost ON lost.id = m.lost_report_id
                         WHERE m.found_report_id = r.id
                           AND lost.user_id = :viewer_id
+                          AND lost.status NOT IN ("claim_pending", "approved_for_handover", "returned", "rejected", "archived")
+                          AND r.status NOT IN ("claim_pending", "approved_for_handover", "returned", "rejected", "archived")
                           AND m.review_status IN ("suggested", "officer_review", "claim_opened", "confirmed")
                     ) AS matched_member_access
              FROM report_attachments a INNER JOIN reports r ON r.id = a.report_id
