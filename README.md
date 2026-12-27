@@ -119,19 +119,16 @@ Send the returned token in the \`X-CSRF-Token\` header for registration, login, 
 
 The session cookie is HttpOnly and SameSite=Lax. HTTPS is detected directly; when TLS terminates at a trusted reverse proxy, set \`APP_FORCE_SECURE_COOKIES=true\` in the application environment. Do not enable cross-origin credential access without a deliberate CORS and CSRF review.
 
-Account approval is performed by an existing Admin. Public registration creates Student accounts only; Admin accounts are provisioned through the CLI.
+Account approval is performed by an existing Admin. Public registration creates Student accounts only; Admin accounts are provisioned out of band.
 
 ## Administrator setup
 
-The first administrator must be created from the command line after importing the database schema and configuring `backend/config/local.php`. There is no public endpoint for creating an administrator.
+The first administrator must be created only after importing the database schema. There is no public endpoint for creating an administrator.
 
-Set these environment variables only in the local terminal session:
+- **EthioDeploy or another host without secure CLI access:** use the SQL-editor workflow in [`deployment/ETHIODEPLOY.md`](deployment/ETHIODEPLOY.md). Generate a password hash locally with `backend/bin/generate-admin-sql.php`, then execute the guarded SQL statement in the provider's private SQL editor.
+- **A server or local environment with trusted CLI access:** use `php backend/bin/create-admin.php` with the `ADMIN_BOOTSTRAP_NAME`, `ADMIN_BOOTSTRAP_EMAIL`, and `ADMIN_BOOTSTRAP_PASSWORD` environment variables. The script refuses to create a second Admin.
 
-- `ADMIN_BOOTSTRAP_NAME`
-- `ADMIN_BOOTSTRAP_EMAIL`
-- `ADMIN_BOOTSTRAP_PASSWORD` (12-72 bytes)
-
-Then run `php backend/bin/create-admin.php`. The script refuses to run if any administrator account already exists. Clear the variables from the terminal session immediately after use. Do not place credentials in source files, commit them, or pass the password as a command-line argument.
+Never expose either bootstrap script as a public web route. Do not place credentials in source files, commit generated SQL, or pass the password as a command-line argument. Clear temporary environment variables after use.
 
 Administrator API routes:
 
