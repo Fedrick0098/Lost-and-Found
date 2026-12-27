@@ -231,6 +231,33 @@ const parallelEvidence = await finder.request(
 check('Finder can attach evidence to a report with an active match', () => {
   assert.equal(parallelEvidence.status, 201, JSON.stringify(parallelEvidence.payload));
 });
+
+const invalidEvidence = new FormData();
+invalidEvidence.set('image', new Blob(['not-an-image'], { type: 'text/plain' }), 'evidence.txt');
+const rejectedEvidence = await finder.request(
+  'POST',
+  `/api/reports/${secondFoundReport.payload.data.id}/attachments`,
+  invalidEvidence
+);
+check('Attachment upload rejects non-image files', () => {
+  assert.equal(rejectedEvidence.status, 422, JSON.stringify(rejectedEvidence.payload));
+});
+
+const oversizedEvidence = new FormData();
+oversizedEvidence.set(
+  'image',
+  new Blob([Buffer.alloc(5 * 1024 * 1024 + 1)], { type: 'image/png' }),
+  'oversized.png'
+);
+const rejectedOversizedEvidence = await finder.request(
+  'POST',
+  `/api/reports/${secondFoundReport.payload.data.id}/attachments`,
+  oversizedEvidence
+);
+check('Attachment upload rejects files larger than 5 MiB', () => {
+  assert.equal(rejectedOversizedEvidence.status, 422, JSON.stringify(rejectedOversizedEvidence.payload));
+});
+
 const matchedEvidenceBeforeHandover = await lostStudent.request(
   'GET',
   `/api/reports/${secondFoundReport.payload.data.id}/attachments/${parallelEvidence.payload?.data?.id}`
