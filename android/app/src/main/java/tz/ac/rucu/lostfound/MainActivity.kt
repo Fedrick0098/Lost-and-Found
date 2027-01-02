@@ -111,6 +111,7 @@ class MainActivity : Activity() {
         root.addView(label(if (swahili) "Karibu RUCU Lost & Found" else "Welcome to RUCU Lost & Found", 24, true))
         root.addView(label(if (swahili) "Ingia kwa kutumia akaunti yako ya chuo." else "Sign in with your university account.", 14))
         val configuredServer = BuildConfig.API_BASE_URL.trim().trimEnd('/')
+            .ifBlank { prefs.getString("api_url", "").orEmpty().trim().trimEnd('/') }
         val server = field("API URL, mfano https://your-domain.com").apply {
             setText(if (configuredServer.isNotBlank()) configuredServer else prefs.getString("api_url", ""))
             if (configuredServer.isNotBlank()) visibility = View.GONE
