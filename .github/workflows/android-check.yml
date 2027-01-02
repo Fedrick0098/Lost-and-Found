@@ -43,6 +43,18 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
       - name: Assemble debug APK
         run: gradle -p android assembleDebug
+      - name: Launch app on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            adb install android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n tz.ac.rucu.lostfound/.MainActivity | tee /tmp/rucu-android-launch.txt
+            grep -Fq 'Status: ok' /tmp/rucu-android-launch.txt
+            grep -Fq 'Activity: tz.ac.rucu.lostfound/.MainActivity' /tmp/rucu-android-launch.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
